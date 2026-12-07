@@ -16,6 +16,10 @@ services:
     envVars:
       - key: DB_NAME
         value: veritas
+      - key: TRUSTED_PROXY_HOPS   # Render's proxy; see backend/rate_limit.py
+        value: "1"
+      - key: DEMO_DAILY_TOTAL     # public demo scans per day, all visitors
+        value: "60"
       - key: MONGO_URL
         sync: false
       - key: JWT_SECRET

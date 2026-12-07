@@ -34,11 +34,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (res.ok) return (await res.json()) as T;
 
-  if (res.status === 429) {
-    throw new ApiError("You've used today's 3 free demo checks. The limit resets in 24 hours.", 429);
-  }
   const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
   const detail = typeof body?.detail === "string" ? body.detail : null;
+  if (res.status === 429) {
+    // The server says which limit was hit (per visitor or the shared daily total).
+    throw new ApiError(detail ?? "You've reached the demo limit for today. Please try again tomorrow.", 429);
+  }
   throw new ApiError(detail ?? `The server answered with an error (${res.status}). Please try again.`, res.status);
 }
 

@@ -22,14 +22,15 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
   const confidence = clampPercent(result.confidence_score);
   const claims = result.claims ?? [];
   const sources = result.sources ?? [];
+  const articleRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState(false);
 
-  // Move focus to the verdict so keyboard and screen-reader users land on
-  // the answer, and so the page scrolls to it.
+  // Bring the whole report into view and move focus to the verdict, so
+  // keyboard and screen-reader users land on the answer.
   useEffect(() => {
+    articleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     headingRef.current?.focus({ preventScroll: true });
-    headingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [result]);
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
   }
 
   return (
-    <article className="animate-fade-up">
+    <article ref={articleRef} className="animate-fade-up scroll-mt-6">
       {/* Masthead */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule pb-3">
         <span className="label text-ink">Report</span>
@@ -61,7 +62,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className={`mt-3 scroll-mt-6 font-serif text-6xl leading-[0.95] tracking-tight outline-none sm:text-7xl ${verdict.text}`}
+            className={`mt-3 font-serif text-6xl leading-[0.95] tracking-tight outline-none sm:text-7xl ${verdict.text}`}
           >
             {verdict.label}
           </h2>

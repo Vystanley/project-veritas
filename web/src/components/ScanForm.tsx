@@ -6,9 +6,10 @@ const EXAMPLES = [
 ];
 
 function initialUrl(): string {
-  // Allows links like /?url=https://www.tiktok.com/... to prefill the form.
+  // Allows links like /?video=https://www.tiktok.com/... to prefill the form.
+  // (Not "?url=": Vite's dev server reserves that query for asset imports.)
   try {
-    return new URLSearchParams(window.location.search).get("url") ?? "";
+    return new URLSearchParams(window.location.search).get("video") ?? "";
   } catch {
     return "";
   }

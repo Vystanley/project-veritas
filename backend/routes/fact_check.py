@@ -2,17 +2,17 @@
 
 import hashlib
 import logging
+import os
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from slowapi.util import get_remote_address
 
 from auth import get_current_user
 from config import MAX_VIDEO_SECONDS_AUTHED, MAX_VIDEO_SECONDS_DEMO
 from jobs import cleanup_old_jobs, create_job, get_job
 from models import FactCheckRequest
-from rate_limit import limiter
+from rate_limit import client_ip, limiter
 from services.fact_check import process_fact_check_background
 from services.subscription import check_scan_limit
 from services.video import get_remote_video_duration
@@ -22,6 +22,25 @@ router = APIRouter(prefix="/fact-check")
 
 
 DEMO_USER_PREFIX = "demo-"
+
+# Cost backstop for the public demo: total scans per day across all visitors,
+# in case the per-IP limit is bypassed (e.g. by spoofing or many IPs).
+DEMO_DAILY_TOTAL = os.environ.get("DEMO_DAILY_TOTAL", "60")
+
+
+def _status_payload(job) -> dict:
+    """Public view of a job for the polling endpoints."""
+    payload = {
+        "job_id": job.job_id,
+        "status": job.status,
+        "progress": job.progress,
+        "progress_message": job.progress_message,
+    }
+    if job.status == "completed" and job.result:
+        payload["result"] = job.result
+    if job.status == "failed" and job.error:
+        payload["error"] = job.error
+    return payload
 
 
 def _format_mmss(seconds: float) -> str:
@@ -71,7 +90,7 @@ def _demo_user_id(request: Request) -> str:
     Lets us scope demo jobs per-visitor (so one visitor can poll their own
     jobs) without storing any real PII.
     """
-    ip = get_remote_address(request) or "unknown"
+    ip = client_ip(request)
     h = hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
     return f"{DEMO_USER_PREFIX}{h}"
 
@@ -109,28 +128,28 @@ async def fact_check_status(job_id: str, user=Depends(get_current_user)):
     if job.user_id != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized to view this job")
 
-    response = {
-        "job_id": job.job_id,
-        "status": job.status,
-        "progress": job.progress,
-        "progress_message": job.progress_message,
-    }
-    if job.status == "completed" and job.result:
-        response["result"] = job.result
-    if job.status == "failed" and job.error:
-        response["error"] = job.error
-
-    return response
+    return _status_payload(job)
 
 
 # ----------------------------------------------------------------------------
 # Public demo endpoints — no auth required, strict per-IP rate limits.
-# These power the web demo at veritas.example.com so random visitors can try
+# These power the public web demo so visitors can try
 # the product without creating an account.
 # ----------------------------------------------------------------------------
 
 @router.post("/demo")
-@limiter.limit("3/day")
+# slowapi checks the innermost decorator first and stops at the first limit
+# that is exceeded. The per-visitor limit must come first, otherwise requests
+# it rejects would still use up the shared daily total.
+@limiter.limit(
+    f"{DEMO_DAILY_TOTAL}/day",
+    key_func=lambda request: "demo-total",
+    error_message="The free demo has hit its daily limit for everyone. Please try again tomorrow.",
+)
+@limiter.limit(
+    "3/day",
+    error_message="You've used today's 3 free demo checks. The limit resets in 24 hours.",
+)
 async def fact_check_demo(
     data: FactCheckRequest,
     background_tasks: BackgroundTasks,
@@ -164,14 +183,4 @@ async def fact_check_demo_status(job_id: str, request: Request):
         # Don't leak authenticated jobs through the public endpoint.
         raise HTTPException(status_code=403, detail="Not a demo job")
 
-    response = {
-        "job_id": job.job_id,
-        "status": job.status,
-        "progress": job.progress,
-        "progress_message": job.progress_message,
-    }
-    if job.status == "completed" and job.result:
-        response["result"] = job.result
-    if job.status == "failed" and job.error:
-        response["error"] = job.error
-    return response
+    return _status_payload(job)

@@ -8,16 +8,15 @@ packages; this file stays small on purpose.
 import logging
 import os
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from starlette.middleware.cors import CORSMiddleware
 
 from database import client  # noqa: F401 — imported so the client connects at startup
-from rate_limit import limiter
+from rate_limit import limiter, rate_limit_exceeded_handler
 from routes import (
     account as account_routes,
     auth as auth_routes,
@@ -28,7 +27,6 @@ from routes import (
     referral as referral_routes,
     subscription as subscription_routes,
 )
-from fastapi import APIRouter
 
 logging.basicConfig(
     level=logging.INFO,
@@ -40,7 +38,7 @@ app = FastAPI(title="Veritas API", version="1.0.0")
 
 # ---- Rate limiting ----
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 # ---- Exception handlers ----

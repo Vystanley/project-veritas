@@ -48,9 +48,21 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
  * as soon as the page loads means it is usually awake by the time someone
  * has found a link to paste. Failures are irrelevant here.
  */
-export function wakeServer(): void {
-  if (!BASE_URL) return;
-  fetch(`${BASE_URL}/api/health`, { method: "GET", mode: "cors" }).catch(() => undefined);
+export async function pingServer(signal?: AbortSignal, timeoutMs = 90_000): Promise<boolean> {
+  if (!BASE_URL) return false;
+  // Combine the caller's signal with a timeout without AbortSignal.any,
+  // which older Safari versions lack.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  signal?.addEventListener("abort", () => ctrl.abort(), { once: true });
+  try {
+    const res = await fetch(`${BASE_URL}/api/health`, { signal: ctrl.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function submitDemoCheck(videoUrl: string, signal?: AbortSignal) {

@@ -8,7 +8,7 @@ get a verdict with citations.
 
 - **Vite + React 18 + TypeScript**
 - **Tailwind CSS** with CSS-variable colour tokens (light + dark)
-- Self-hosted fonts (Newsreader, IBM Plex Sans, IBM Plex Mono)
+- Self-hosted fonts (Geist Sans, Geist Mono)
 - **Vitest** unit tests (`npm test`)
 - Talks to the Render-hosted Veritas API at `VITE_BACKEND_URL` via the
   `/api/fact-check/demo` endpoints (no auth; 3 checks a day per visitor, plus a shared daily cap).

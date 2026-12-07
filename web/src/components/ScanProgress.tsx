@@ -29,7 +29,7 @@ export function ScanProgress({ url, progress, message, startedAt, onCancel }: Pr
   const waking = progress === 0 && elapsed > COLD_START_AFTER_S;
 
   return (
-    <section aria-labelledby="scan-title" className="animate-fade-up rounded-lg border border-rule bg-sheet">
+    <section aria-labelledby="scan-title" className="animate-fade-up rounded border border-rule bg-sheet">
       <header className="flex items-baseline justify-between gap-4 border-b border-rule px-5 py-4">
         <div className="min-w-0">
           <h2 id="scan-title" className="label">

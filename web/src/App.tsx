@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { SiteHeader } from "./components/SiteHeader";
 import { Hero } from "./components/Hero";
 import { ScanForm } from "./components/ScanForm";
@@ -8,14 +7,11 @@ import { Report } from "./components/report/Report";
 import { Method } from "./components/Method";
 import { SiteFooter } from "./components/SiteFooter";
 import { useFactCheck } from "./hooks/useFactCheck";
-import { wakeServer } from "./lib/api";
+import { useServerStatus } from "./hooks/useServerStatus";
 
 export default function App() {
   const { state, start, cancel, reset } = useFactCheck();
-
-  useEffect(() => {
-    wakeServer();
-  }, []);
+  const serverStatus = useServerStatus();
 
   function goHome() {
     reset();
@@ -30,7 +26,7 @@ export default function App() {
       >
         Skip to content
       </a>
-      <SiteHeader onHome={goHome} />
+      <SiteHeader onHome={goHome} status={serverStatus} />
 
       <main id="main" className="flex-1">
         {state.phase === "done" ? (

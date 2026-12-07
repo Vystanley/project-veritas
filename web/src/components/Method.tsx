@@ -29,26 +29,26 @@ const LIMITS = [
 export function Method() {
   return (
     <>
-      <section id="method" aria-labelledby="method-title" className="scroll-mt-6 border-t border-rule">
+      <section id="method" aria-labelledby="method-title" className="scroll-mt-14 border-t border-rule">
         <div className="mx-auto max-w-page px-5 py-20 sm:px-8 sm:py-24">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
             <div>
-              <p className="label">Method</p>
-              <h2 id="method-title" className="mt-3 font-serif text-4xl leading-tight tracking-tight">
+              <p className="label">01 / Method</p>
+              <h2 id="method-title" className="display mt-4 text-4xl leading-[1.05] sm:text-5xl">
                 How a check works
               </h2>
               <p className="mt-4 max-w-sm text-ink-2">
                 Four steps, run one after another on every link. Nothing is hidden: the report shows the transcript and every source.
               </p>
             </div>
-            <ol className="grid border-t border-ink sm:grid-cols-2">
+            <ol className="grid border-t border-ink/50 sm:grid-cols-2">
               {STEPS.map((step, i) => (
                 <li
                   key={step.title}
-                  className="border-b border-rule py-6 sm:px-6 sm:odd:border-r sm:odd:pl-0 sm:even:pr-0"
+                  className="border-b border-rule py-7 sm:px-7 sm:odd:border-r sm:odd:pl-0 sm:even:pr-0"
                 >
-                  <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
-                  <h3 className="mt-2 font-serif text-2xl tracking-tight">{step.title}</h3>
+                  <span className="font-mono text-[11px] text-accent">0{i + 1}</span>
+                  <h3 className="display mt-3 text-xl">{step.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{step.body}</p>
                 </li>
               ))}
@@ -57,12 +57,12 @@ export function Method() {
         </div>
       </section>
 
-      <section id="limits" aria-labelledby="limits-title" className="scroll-mt-6 border-t border-rule bg-sheet">
+      <section id="limits" aria-labelledby="limits-title" className="scroll-mt-14 border-t border-rule bg-sheet">
         <div className="mx-auto max-w-page px-5 py-20 sm:px-8 sm:py-24">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
             <div>
-              <p className="label">Limits</p>
-              <h2 id="limits-title" className="mt-3 font-serif text-4xl leading-tight tracking-tight">
+              <p className="label">02 / Limits</p>
+              <h2 id="limits-title" className="display mt-4 text-4xl leading-[1.05] sm:text-5xl">
                 What it can’t do
               </h2>
               <p className="mt-4 max-w-sm text-ink-2">
@@ -70,9 +70,10 @@ export function Method() {
               </p>
             </div>
             <div>
-              <ul className="border-t border-ink">
+              <ul className="border-t border-ink/50">
                 {LIMITS.map((text) => (
-                  <li key={text} className="border-b border-rule py-5 font-serif text-xl leading-snug text-ink">
+                  <li key={text} className="flex gap-4 border-b border-rule py-5 text-[17px] leading-snug text-ink">
+                    <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 bg-ink-3" />
                     {text}
                   </li>
                 ))}

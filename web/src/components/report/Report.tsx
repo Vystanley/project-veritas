@@ -44,7 +44,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
   }
 
   return (
-    <article ref={articleRef} className="animate-fade-up scroll-mt-6">
+    <article ref={articleRef} className="animate-fade-up scroll-mt-20">
       {/* Masthead */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule pb-3">
         <span className="label text-ink">Report</span>
@@ -62,7 +62,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className={`mt-3 font-serif text-6xl leading-[0.95] tracking-tight outline-none sm:text-7xl ${verdict.text}`}
+            className={`display mt-3 text-5xl leading-[0.95] outline-none sm:text-6xl lg:text-7xl ${verdict.text}`}
           >
             {verdict.label}
           </h2>
@@ -76,7 +76,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
 
         <div className="md:border-l md:border-rule md:pl-12">
           {result.summary ? (
-            <p className="font-serif text-xl leading-relaxed text-ink sm:text-[22px]">{result.summary}</p>
+            <p className="text-lg leading-relaxed text-ink sm:text-xl sm:leading-relaxed">{result.summary}</p>
           ) : (
             <p className="text-ink-2">No summary was returned for this video.</p>
           )}
@@ -136,8 +136,8 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
 
 function SectionHeading({ id, title, count }: { id: string; title: string; count?: number }) {
   return (
-    <div className="flex items-baseline justify-between border-b border-ink pb-2">
-      <h3 id={id} className="font-serif text-2xl tracking-tight">
+    <div className="flex items-baseline justify-between border-b border-ink/50 pb-3">
+      <h3 id={id} className="display text-xl">
         {title}
       </h3>
       {count !== undefined && <span className="font-mono text-xs tabular-nums text-ink-3">{count}</span>}

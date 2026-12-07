@@ -38,7 +38,7 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
         <label htmlFor={inputId} className="label mb-2 block">
           Video link
         </label>
-        <div className="flex flex-col gap-2 sm:flex-row sm:gap-0">
+        <div className="flex flex-col gap-1 rounded border border-rule bg-sheet p-1 transition-colors focus-within:border-accent has-[input[aria-invalid=true]]:border-v-false sm:flex-row">
           <input
             ref={inputRef}
             id={inputId}
@@ -52,9 +52,9 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
             disabled={busy}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
-            className="h-12 w-full min-w-0 rounded-md border border-ink/25 bg-sheet px-4 text-[15px] text-ink shadow-[inset_0_1px_0_rgb(0_0_0/0.03)] outline-none transition-colors placeholder:text-ink-3/80 focus:border-ink focus-visible:ring-0 disabled:opacity-60 aria-[invalid=true]:border-v-false sm:rounded-r-none sm:border-r-0"
+            className="h-11 w-full min-w-0 bg-transparent px-3 font-mono text-[13px] text-ink outline-none placeholder:text-ink-3/70 focus-visible:ring-0 disabled:opacity-60"
           />
-          <button type="submit" disabled={busy} className="btn-primary h-12 shrink-0 px-6 sm:rounded-l-none">
+          <button type="submit" disabled={busy} className="btn-primary h-11 shrink-0 px-6">
             {busy ? "Checking…" : "Check video"}
           </button>
         </div>
@@ -66,13 +66,13 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
         </p>
       )}
 
-      <p className="mt-4 text-sm text-ink-3">
-        Free demo: 3 checks a day, videos up to 5 minutes. TikTok works best; YouTube often blocks the demo server.
+      <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
+        3 free checks a day · videos up to 5 min · TikTok works best
       </p>
 
       {!busy && (
-        <p className="mt-4 text-sm text-ink-2">
-          <span className="text-ink-3">No link handy? Try </span>
+        <p className="mt-3 text-sm text-ink-2">
+          <span className="text-ink-3">No link? Try </span>
           {EXAMPLES.map((ex, i) => (
             <span key={ex.url}>
               {i > 0 && <span className="text-ink-3"> or </span>}

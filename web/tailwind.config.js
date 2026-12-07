@@ -24,13 +24,17 @@ export default {
         "v-unknown": token("v-unknown"),
       },
       fontFamily: {
-        serif: ['"Newsreader"', "ui-serif", "Georgia", "serif"],
-        sans: ['"IBM Plex Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+        sans: ['"Geist Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ['"Geist Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+      },
+      borderRadius: {
+        DEFAULT: "3px",
+        md: "4px",
+        lg: "6px",
       },
       maxWidth: {
-        page: "72rem",
-        prose: "38rem",
+        page: "76rem",
+        prose: "36rem",
       },
       keyframes: {
         "fade-up": {

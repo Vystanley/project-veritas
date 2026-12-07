@@ -23,7 +23,7 @@ export function ClaimList({ claims, sources }: Props) {
                 <span className={`h-2 w-2 rounded-full ${verdict.bg}`} aria-hidden="true" />
                 <span className={verdict.text}>{verdict.label}</span>
               </p>
-              <blockquote className="mt-2 font-serif text-[19px] leading-snug text-ink">“{claim.claim}”</blockquote>
+              <blockquote className="mt-2 text-[18px] font-medium leading-snug tracking-[-0.01em] text-ink">“{claim.claim}”</blockquote>
               {claim.explanation && <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-ink-2">{claim.explanation}</p>}
               {refs.length > 0 && (
                 <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">

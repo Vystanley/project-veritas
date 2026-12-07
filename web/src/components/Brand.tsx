@@ -20,8 +20,8 @@ export function EyeMark({ className }: EyeMarkProps) {
 export function Wordmark() {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <EyeMark className="h-[14px] w-auto text-accent" />
-      <span className="font-mono text-[13px] font-medium tracking-[0.32em] text-ink">VERITAS</span>
+      <EyeMark className="h-[13px] w-auto text-accent" />
+      <span className="font-mono text-[12px] font-medium tracking-[0.34em] text-ink">VERITAS</span>
     </span>
   );
 }

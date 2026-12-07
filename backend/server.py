@@ -97,10 +97,14 @@ app.include_router(api_router)
 # Since we use bearer-token auth (no cookies), that's fine.
 _cors_env = os.environ.get("CORS_ALLOW_ORIGINS", "*").strip()
 _cors_origins = ["*"] if _cors_env == "*" else [o.strip() for o in _cors_env.split(",") if o.strip()]
+# Optional regex for origins that change per deploy, e.g. Vercel preview URLs:
+# CORS_ALLOW_ORIGIN_REGEX=https://project-veritas-[a-z0-9-]+-vystanleys-projects\.vercel\.app
+_cors_regex = os.environ.get("CORS_ALLOW_ORIGIN_REGEX", "").strip() or None
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
     allow_origins=_cors_origins,
+    allow_origin_regex=_cors_regex,
     allow_methods=["*"],
     allow_headers=["*"],
 )

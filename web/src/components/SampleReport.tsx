@@ -3,6 +3,7 @@ import { VerdictMeter } from "./report/VerdictMeter";
 
 const SAMPLE = {
   verdict: parseVerdict("False"),
+  confidence: 92,
   summary:
     "The video presents Antarctica as an ice wall ringing a flat Earth. Expeditions, flights and satellite imagery all show a continent at the bottom of a globe.",
   claims: [
@@ -19,36 +20,36 @@ const SAMPLE = {
 export function SampleReport() {
   return (
     <figure>
-      <div className="relative">
-      <div aria-hidden="true" className="absolute inset-0 translate-x-2 translate-y-2 rounded-lg border border-rule bg-sheet/60" />
-      <div className="relative rounded-lg border border-rule bg-sheet p-5 sm:p-6" aria-hidden="true">
-        <div className="flex items-center justify-between">
+      <div className="rounded border border-rule bg-sheet/80 backdrop-blur-sm" aria-hidden="true">
+        <div className="flex items-center justify-between border-b border-rule px-5 py-3">
           <span className="label">Example report</span>
           <span className="font-mono text-[11px] text-ink-3">tiktok.com</span>
         </div>
 
-        <p className={`mt-5 font-serif text-5xl leading-none tracking-tight ${SAMPLE.verdict.text}`}>
-          {SAMPLE.verdict.label}
-        </p>
-        <div className="mt-4">
-          <VerdictMeter verdict={SAMPLE.verdict} compact />
+        <div className="px-5 pb-5 pt-6">
+          <div className="flex items-end justify-between gap-4">
+            <p className={`display text-5xl leading-none ${SAMPLE.verdict.text}`}>{SAMPLE.verdict.label}</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
+              Confidence <span className="text-ink">{SAMPLE.confidence}%</span>
+            </p>
+          </div>
+          <div className="mt-5">
+            <VerdictMeter verdict={SAMPLE.verdict} compact />
+          </div>
+          <p className="mt-5 text-[15px] leading-relaxed text-ink-2">{SAMPLE.summary}</p>
         </div>
-        <p className="mt-4 font-serif text-[17px] leading-snug text-ink-2">{SAMPLE.summary}</p>
 
-        <ol className="mt-5 border-t border-rule">
+        <ol className="border-t border-rule">
           {SAMPLE.claims.map((c, i) => (
-            <li key={c.text} className="flex gap-3 border-b border-rule py-2.5 text-sm last:border-0">
-              <span className="font-mono text-xs text-ink-3">{i + 1}</span>
+            <li key={c.text} className="flex gap-4 border-b border-rule px-5 py-3 text-sm last:border-0">
+              <span className="font-mono text-[11px] leading-5 text-ink-3">0{i + 1}</span>
               <span className="flex-1 text-ink-2">{c.text}</span>
-              <span className={`font-mono text-[11px] uppercase tracking-wider ${c.verdict.text}`}>{c.verdict.label}</span>
+              <span className={`font-mono text-[11px] uppercase leading-5 tracking-[0.12em] ${c.verdict.text}`}>{c.verdict.label}</span>
             </li>
           ))}
         </ol>
       </div>
-      </div>
-      <figcaption className="mt-5 text-xs text-ink-3">
-        Illustration of a finished report. Real reports also list every source and the transcript.
-      </figcaption>
+      <figcaption className="mt-4 font-mono text-[11px] text-ink-3">Illustration · not a live result</figcaption>
     </figure>
   );
 }

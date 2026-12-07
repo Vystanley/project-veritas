@@ -15,7 +15,7 @@ export function VerdictMeter({ verdict, compact = false }: Props) {
         {VERDICT_SCALE.map((v, i) => (
           <span
             key={v.kind}
-            className={`${compact ? "h-1.5" : "h-2"} flex-1 rounded-[1px] ${i === active ? v.bg : "bg-rule"}`}
+            className={`${compact ? "h-[3px]" : "h-1"} flex-1 ${i === active ? v.bg : "bg-rule"}`}
           />
         ))}
       </div>

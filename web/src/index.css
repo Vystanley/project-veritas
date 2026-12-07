@@ -3,45 +3,47 @@
 @tailwind utilities;
 
 /*
- * Palette: warm newsprint in light mode, soft charcoal in dark mode.
- * Values are RGB triplets so Tailwind can apply opacity (bg-ink/5 etc).
+ * Palette: cool neutrals, hairline rules and a single teal signal colour
+ * taken from the logo. Values are RGB triplets so Tailwind can apply
+ * opacity (bg-ink/5 etc). Dark is the signature look; light follows the
+ * visitor's system setting.
  */
 @layer base {
   :root {
-    --paper: 244 241 234;
-    --sheet: 251 250 246;
-    --ink: 22 21 18;
-    --ink-2: 77 73 66;
-    --ink-3: 122 116 105;
-    --rule: 214 208 195;
-    --accent: 13 122 116;
+    --paper: 247 248 249;
+    --sheet: 255 255 255;
+    --ink: 11 12 14;
+    --ink-2: 75 82 94;
+    --ink-3: 136 142 153;
+    --rule: 226 228 232;
+    --accent: 10 140 130;
 
-    --v-true: 37 122 64;
-    --v-mostly-true: 88 128 40;
-    --v-mixed: 168 112 18;
-    --v-mostly-false: 190 84 30;
-    --v-false: 184 46 40;
-    --v-unknown: 110 105 96;
+    --v-true: 22 150 90;
+    --v-mostly-true: 104 150 30;
+    --v-mixed: 186 128 10;
+    --v-mostly-false: 212 96 32;
+    --v-false: 214 48 56;
+    --v-unknown: 120 126 138;
 
     color-scheme: light;
   }
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: 20 19 17;
-      --sheet: 28 27 24;
-      --ink: 236 233 225;
-      --ink-2: 184 178 166;
-      --ink-3: 132 126 115;
-      --rule: 52 50 45;
-      --accent: 98 196 190;
+      --paper: 9 10 12;
+      --sheet: 16 18 21;
+      --ink: 236 238 241;
+      --ink-2: 158 164 175;
+      --ink-3: 98 105 117;
+      --rule: 34 37 43;
+      --accent: 86 214 202;
 
-      --v-true: 110 196 128;
-      --v-mostly-true: 160 196 98;
-      --v-mixed: 226 176 78;
-      --v-mostly-false: 236 140 88;
-      --v-false: 240 110 98;
-      --v-unknown: 150 144 133;
+      --v-true: 62 207 142;
+      --v-mostly-true: 160 210 94;
+      --v-mixed: 236 184 72;
+      --v-mostly-false: 242 140 82;
+      --v-false: 245 92 98;
+      --v-unknown: 128 135 148;
 
       color-scheme: dark;
     }
@@ -54,16 +56,16 @@
 
   body {
     @apply bg-paper text-ink font-sans antialiased;
-    font-feature-settings: "ss02", "kern";
+    font-feature-settings: "ss01", "cv11";
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    @apply bg-accent/20;
+    @apply bg-accent/25;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-paper;
+    @apply outline-none ring-1 ring-accent ring-offset-2 ring-offset-paper;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -80,24 +82,39 @@
 }
 
 @layer components {
+  /* Large headings: tight, medium-weight grotesk. */
+  .display {
+    @apply font-sans font-medium tracking-[-0.035em] text-ink;
+  }
+
   /* Small uppercase monospace label used for kickers and metadata. */
   .label {
-    @apply font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-3;
+    @apply font-mono text-[11px] font-normal uppercase tracking-[0.14em] text-ink-3;
   }
 
   .link {
-    @apply underline decoration-rule decoration-1 underline-offset-[3px] transition-colors hover:decoration-ink;
+    @apply underline decoration-ink/25 decoration-1 underline-offset-[3px] transition-colors hover:decoration-accent;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply btn bg-ink text-paper hover:bg-ink/85 disabled:bg-ink/25;
+    @apply btn bg-ink text-paper hover:bg-accent hover:text-paper disabled:bg-ink/20 disabled:text-ink-3;
   }
 
   .btn-ghost {
     @apply btn border border-rule text-ink-2 hover:border-ink/40 hover:text-ink;
+  }
+
+  /* Faint measurement grid behind the hero, fading out towards the edges. */
+  .grid-backdrop {
+    background-image:
+      linear-gradient(to right, rgb(var(--rule) / 0.55) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--rule) / 0.55) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 70% 60% at 30% 35%, black 20%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 30% 35%, black 20%, transparent 75%);
   }
 }

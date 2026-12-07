@@ -20,6 +20,8 @@ services:
         value: "1"
       - key: DEMO_DAILY_TOTAL     # public demo scans per day, all visitors
         value: "60"
+      - key: CORS_ALLOW_ORIGIN_REGEX   # lets Vercel preview deploys call the API
+        value: https://project-veritas-[a-z0-9-]+-vystanleys-projects\.vercel\.app
       - key: MONGO_URL
         sync: false
       - key: JWT_SECRET

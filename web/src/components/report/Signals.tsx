@@ -14,7 +14,7 @@ const RISK = {
 
 export function Signals({ deepfake, reverseImage }: Props) {
   return (
-    <div className="rounded-lg border border-rule bg-sheet">
+    <div className="rounded border border-rule bg-sheet">
       <h3 className="label border-b border-rule px-5 py-3 text-ink">Other signals</h3>
       <ManipulationSignal data={deepfake} />
       <FootageSignal data={reverseImage} />

@@ -1,107 +1,76 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
+import { SiteHeader } from "./components/SiteHeader";
 import { Hero } from "./components/Hero";
-import { Results } from "./components/Results";
-import { HowItWorks } from "./components/HowItWorks";
-import { Footer } from "./components/Footer";
-import { ColdStartBanner } from "./components/ColdStartBanner";
-import { runFactCheck } from "./api";
-import type { FactCheckResult, JobStatus } from "./types";
-
-const SUPPORTED = [
-  "tiktok.com", "vt.tiktok.com", "vm.tiktok.com",
-  "instagram.com", "youtube.com", "youtu.be",
-  "facebook.com", "fb.watch",
-  "twitter.com", "x.com",
-  "linkedin.com",
-];
-
-function validateUrl(url: string): string | null {
-  const t = url.trim();
-  if (!t) return "Please paste a video link.";
-  if (!/^https?:\/\//i.test(t)) return "URL must start with https://";
-  if (!SUPPORTED.some((d) => t.toLowerCase().includes(d))) {
-    return "Unsupported platform. Try TikTok, Instagram, YouTube, Facebook, X, or LinkedIn.";
-  }
-  return null;
-}
+import { ScanForm } from "./components/ScanForm";
+import { ScanProgress } from "./components/ScanProgress";
+import { SampleReport } from "./components/SampleReport";
+import { Report } from "./components/report/Report";
+import { Method } from "./components/Method";
+import { SiteFooter } from "./components/SiteFooter";
+import { useFactCheck } from "./hooks/useFactCheck";
+import { wakeServer } from "./lib/api";
 
 export default function App() {
-  const [url, setUrl] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [progressMsg, setProgressMsg] = useState("");
-  const [result, setResult] = useState<FactCheckResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [lastScannedUrl, setLastScannedUrl] = useState<string>("");
-  const resultsRef = useRef<HTMLDivElement>(null);
+  const { state, start, cancel, reset } = useFactCheck();
 
-  // Scroll into view whenever a fresh result lands. Gives people a clear
-  // "ok, it's done" moment instead of making them hunt for the answer.
   useEffect(() => {
-    if (result && resultsRef.current) {
-      resultsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [result]);
+    wakeServer();
+  }, []);
 
-  async function handleSubmit(videoUrl: string) {
-    const validation = validateUrl(videoUrl);
-    if (validation) {
-      setError(validation);
-      return;
-    }
-    setError(null);
-    setResult(null);
-    setLastScannedUrl(videoUrl.trim());
-    setLoading(true);
-    setProgress(5);
-    setProgressMsg("Submitting...");
-
-    try {
-      const final = await runFactCheck(videoUrl, (s: JobStatus) => {
-        setProgress(s.progress || 0);
-        setProgressMsg(s.progress_message || "Working...");
-      });
-      if (final.status === "completed" && final.result) {
-        setResult(final.result);
-      } else {
-        setError(final.error || "Analysis failed. Please try again.");
-      }
-    } catch (e: any) {
-      setError(e?.message || "Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  function goHome() {
+    reset();
+    window.scrollTo({ top: 0 });
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <ColdStartBanner />
-      <main className="flex-1">
-        <Hero
-          url={url}
-          setUrl={setUrl}
-          onSubmit={handleSubmit}
-          loading={loading}
-          progress={progress}
-          progressMsg={progressMsg}
-          error={error}
-        />
-        {result && (
-          <div ref={resultsRef}>
-            <Results
-              result={result}
-              scannedUrl={lastScannedUrl}
-              onScanAnother={() => {
-                setResult(null);
-                setUrl("");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+    <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-10 focus:rounded focus:bg-ink focus:px-3 focus:py-2 focus:text-paper"
+      >
+        Skip to content
+      </a>
+      <SiteHeader onHome={goHome} />
+
+      <main id="main" className="flex-1">
+        {state.phase === "done" ? (
+          <div className="mx-auto max-w-page px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
+            <Report
+              result={state.result}
+              url={state.url}
+              platform={state.platform}
+              seconds={state.seconds}
+              onReset={goHome}
             />
           </div>
+        ) : (
+          <Hero
+            form={
+              <ScanForm
+                busy={state.phase === "running"}
+                error={state.phase === "idle" ? state.error : undefined}
+                onSubmit={start}
+              />
+            }
+            aside={
+              state.phase === "running" ? (
+                <ScanProgress
+                  url={state.url}
+                  progress={state.progress}
+                  message={state.message}
+                  startedAt={state.startedAt}
+                  onCancel={cancel}
+                />
+              ) : (
+                <SampleReport />
+              )
+            }
+          />
         )}
-        {!result && !loading && <HowItWorks />}
+        <Method />
       </main>
-      <Footer />
+
+      <SiteFooter />
     </div>
   );
 }

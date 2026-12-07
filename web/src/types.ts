@@ -1,7 +1,10 @@
+// Mirrors the Pydantic models in backend/models.py.
+
 export interface ClaimItem {
   claim: string;
   verdict: string;
   explanation: string;
+  /** Source URLs supporting this claim (resolved server-side from S1, S2 ...). */
   sources: string[];
 }
 
@@ -14,7 +17,7 @@ export interface SourceItem {
 export interface DeepfakeData {
   is_deepfake: boolean;
   confidence: number;
-  risk_level: string;
+  risk_level: "low" | "medium" | "high" | "unknown" | string;
   analysis: string;
   indicators: string[];
 }
@@ -44,17 +47,25 @@ export interface FactCheckResult {
   visual_description?: string | null;
   claims: ClaimItem[];
   sources: SourceItem[];
-  deepfake: DeepfakeData;
+  deepfake?: DeepfakeData | null;
   reverse_image?: ReverseImageData | null;
   video_url: string;
   created_at?: string;
 }
 
+export type JobState = "pending" | "processing" | "completed" | "failed";
+
 export interface JobStatus {
   job_id: string;
-  status: "pending" | "processing" | "completed" | "failed";
+  status: JobState;
   progress: number;
   progress_message: string;
   result?: FactCheckResult;
   error?: string;
+}
+
+export interface SubmitResponse {
+  job_id: string;
+  status: JobState;
+  message: string;
 }

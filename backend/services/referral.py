@@ -1,6 +1,6 @@
 """Referral code generation and lookup."""
 
-import random
+import secrets
 import string
 from datetime import datetime, timezone
 
@@ -8,7 +8,8 @@ from database import db
 
 
 def generate_referral_code(length: int = 8) -> str:
-    return "".join(random.choices(string.ascii_uppercase + string.digits, k=length))
+    alphabet = string.ascii_uppercase + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
 async def ensure_referral_code(user_id: str) -> str:

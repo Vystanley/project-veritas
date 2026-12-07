@@ -15,6 +15,9 @@ DB_NAME = os.environ["DB_NAME"]
 JWT_SECRET = os.environ["JWT_SECRET"]
 ANTHROPIC_API_KEY = os.environ["ANTHROPIC_API_KEY"]
 STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "")
+# Signing secret of the Stripe webhook endpoint (whsec_...). Without it the
+# webhook is disabled and payments are confirmed via /payments/status only.
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 
 # ---- Auth ----
 JWT_ALGORITHM = "HS256"

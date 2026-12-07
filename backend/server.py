@@ -111,8 +111,10 @@ app.add_middleware(
 @app.on_event("startup")
 async def startup_event():
     """Create DB indexes (idempotent — safe to run every boot)."""
-    from jobs import ensure_indexes
-    await ensure_indexes()
+    from database import ensure_indexes as ensure_app_indexes
+    from jobs import ensure_indexes as ensure_job_indexes
+    await ensure_job_indexes()
+    await ensure_app_indexes()
 
 
 @app.on_event("shutdown")

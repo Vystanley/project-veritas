@@ -213,6 +213,10 @@ ANTHROPIC_API_KEY=sk-ant-your-key-here
 JWT_SECRET=pick-a-long-random-string
 TAVILY_API_KEY=tvly-dev-...
 
+# Optional, payments (the webhook is disabled without its signing secret)
+STRIPE_API_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+
 # Optional, public demo limits
 TRUSTED_PROXY_HOPS=1    # reverse proxies in front of the app (Render = 1)
 DEMO_DAILY_TOTAL=60     # demo scans per day across all visitors
@@ -225,7 +229,7 @@ python -m uvicorn server:app --reload --host 0.0.0.0 --port 8000
 
 Unit tests that need no database or API keys:
 ```bash
-python -m pytest tests/test_rate_limit.py
+python -m pytest tests/test_rate_limit.py tests/test_payments.py tests/test_auth_codes.py
 ```
 
 ### Web Frontend

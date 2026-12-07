@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
+from pymongo.errors import DuplicateKeyError
 
 from auth import get_current_user
 from config import REFERRAL_BONUS_SCANS
@@ -35,6 +36,18 @@ async def apply_referral(data: ReferralApplyRequest, user=Depends(get_current_us
         raise HTTPException(status_code=400, detail="You cannot use your own referral code")
     if await db.referral_log.find_one({"referred_user_id": user["id"]}):
         raise HTTPException(status_code=400, detail="You have already used a referral code")
+    # Claim the referral first. The unique index on referred_user_id (see
+    # database.ensure_indexes) makes this atomic, so two parallel requests can't
+    # both hand out the bonus.
+    try:
+        await db.referral_log.insert_one({
+            "referrer_user_id": ref["user_id"],
+            "referred_user_id": user["id"],
+            "code": code,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+    except DuplicateKeyError:
+        raise HTTPException(status_code=400, detail="You have already used a referral code")
     await get_subscription(ref["user_id"])
     await get_subscription(user["id"])
     await db.referrals.update_one(
@@ -47,12 +60,6 @@ async def apply_referral(data: ReferralApplyRequest, user=Depends(get_current_us
     await db.subscriptions.update_one(
         {"user_id": user["id"]}, {"$inc": {"bonus_scans": REFERRAL_BONUS_SCANS}}
     )
-    await db.referral_log.insert_one({
-        "referrer_user_id": ref["user_id"],
-        "referred_user_id": user["id"],
-        "code": code,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    })
     return {
         "success": True,
         "bonus_scans": REFERRAL_BONUS_SCANS,

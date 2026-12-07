@@ -28,6 +28,8 @@ services:
         sync: false
       - key: STRIPE_API_KEY
         sync: false
+      - key: STRIPE_WEBHOOK_SECRET   # whsec_...; webhook stays off without it
+        sync: false
       - key: TAVILY_API_KEY
         sync: false
       - key: IMGBB_API_KEY

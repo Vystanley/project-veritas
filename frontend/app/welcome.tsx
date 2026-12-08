@@ -136,7 +136,7 @@ const s = StyleSheet.create({
     letterSpacing: 4,
   },
   title: {
-    fontFamily: fonts.semiBold, fontSize: 32, color: colors.text,
+    fontFamily: fonts.display, fontSize: 30, color: colors.text,
     marginBottom: spacing.sm,
   },
   subtitle: {

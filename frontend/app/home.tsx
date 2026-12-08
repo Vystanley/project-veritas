@@ -343,7 +343,10 @@ export default function HomeScreen() {
               </View>
             )}
 
-            <Text style={styles.heroTitle}>Verify{'\n'}video content</Text>
+            <Text style={styles.heroTitle}>
+              Is that news{'\n'}
+              <Text style={styles.heroAccent}>actually</Text> true?
+            </Text>
             <Text style={styles.heroSubtitle}>Paste a link from TikTok, Instagram, YouTube or any platform</Text>
 
             {/* URL Input */}
@@ -479,7 +482,7 @@ const m = StyleSheet.create({
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.borderLight, alignSelf: 'center', marginBottom: 20 },
   closeBtn: { position: 'absolute', top: 16, right: 20, zIndex: 10, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   header: { marginBottom: 24 },
-  title: { fontSize: 22, fontFamily: fonts.semiBold, color: colors.text, marginBottom: 6 },
+  title: { fontSize: 22, fontFamily: fonts.display, color: colors.text, marginBottom: 6 },
   subtitle: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary },
   features: { marginBottom: 28, gap: 14 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -526,7 +529,8 @@ const styles = StyleSheet.create({
   proBadge: { backgroundColor: colors.accentMuted, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
   proBadgeText: { fontSize: 11, fontFamily: fonts.semiBold, color: colors.accent, letterSpacing: 1 },
 
-  heroTitle: { fontSize: 36, fontFamily: fonts.semiBold, color: colors.text, lineHeight: 44, marginBottom: 12 },
+  heroTitle: { fontSize: 32, fontFamily: fonts.display, color: colors.text, lineHeight: 40, letterSpacing: -0.8, marginBottom: 12 },
+  heroAccent: { color: colors.accent2 },
   heroSubtitle: { fontSize: 16, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 24, marginBottom: 36 },
 
   // Input
@@ -550,7 +554,7 @@ const styles = StyleSheet.create({
   progressPercent: { fontSize: 13, fontFamily: fonts.semiBold, color: colors.accent },
 
   // Verify Button
-  verifyBtn: { backgroundColor: colors.accent, borderRadius: radius.md, height: 56, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  verifyBtn: { backgroundColor: colors.accent, borderRadius: radius.round, height: 56, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   verifyBtnDisabled: { backgroundColor: colors.surfaceLight },
   analyzingContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   verifyBtnText: { color: colors.bg, fontSize: 17, fontFamily: fonts.semiBold },

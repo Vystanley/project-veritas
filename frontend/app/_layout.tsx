@@ -96,6 +96,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     'Inter-Regular': require('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'),
     'Inter-SemiBold': require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
+    'Unbounded-Light': require('@expo-google-fonts/unbounded/300Light/Unbounded_300Light.ttf'),
   });
 
   useEffect(() => {

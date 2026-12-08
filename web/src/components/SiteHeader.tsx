@@ -33,13 +33,10 @@ export function SiteHeader({ onHome, status }: Props) {
           <a href="#method" className="hidden hover:text-ink sm:inline">
             Method
           </a>
-          <a href="#limits" className="hidden hover:text-ink sm:inline">
-            Limits
-          </a>
           <a href={REPO_URL} target="_blank" rel="noreferrer" className="hidden hover:text-ink sm:inline">
             Source
           </a>
-          <span className="flex items-center gap-2 border-l border-rule pl-6" title="Status of the Veritas API">
+          <span className="flex items-center gap-2 border-rule sm:border-l sm:pl-6" title="Status of the Veritas API">
             <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
             <span>
               <span className="sr-only">API status: </span>

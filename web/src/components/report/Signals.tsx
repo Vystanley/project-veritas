@@ -15,7 +15,7 @@ const RISK = {
 export function Signals({ deepfake, reverseImage }: Props) {
   return (
     <div className="rounded border border-rule bg-sheet">
-      <h3 className="label border-b border-rule px-5 py-3 text-ink">Other signals</h3>
+      <h3 className="label border-b border-rule px-5 py-3 text-ink">Signals</h3>
       <ManipulationSignal data={deepfake} />
       <FootageSignal data={reverseImage} />
     </div>
@@ -27,7 +27,7 @@ function ManipulationSignal({ data }: { data?: DeepfakeData | null }) {
 
   return (
     <section className="border-b border-rule px-5 py-4">
-      <h4 className="text-sm font-medium text-ink">AI or edited footage</h4>
+      <h4 className="label text-ink-2">AI / edited</h4>
       {risk ? (
         <>
           <p className="mt-2 flex items-center gap-2">
@@ -51,9 +51,8 @@ function ManipulationSignal({ data }: { data?: DeepfakeData | null }) {
           ) : null}
         </>
       ) : (
-        <p className="mt-2 text-sm text-ink-3">Couldn’t assess this video.</p>
+        <p className="mt-2 text-sm text-ink-3">Not assessed</p>
       )}
-      <p className="mt-3 text-xs text-ink-3">A hint from visual analysis, not forensic proof.</p>
     </section>
   );
 }
@@ -63,25 +62,25 @@ function FootageSignal({ data }: { data?: ReverseImageData | null }) {
 
   return (
     <section className="px-5 py-4">
-      <h4 className="text-sm font-medium text-ink">Older copies of the footage</h4>
+      <h4 className="label text-ink-2">Earlier copies</h4>
       {!data?.enabled ? (
-        <p className="mt-2 text-sm text-ink-3">Reverse image search didn’t run for this video.</p>
+        <p className="mt-2 text-sm text-ink-3">Not searched</p>
       ) : data.earliest_date ? (
         <>
           <p className="mt-2 text-sm text-ink-2">
-            Seen online as early as <span className="font-medium text-v-mixed">{data.earliest_date}</span>.
+            Online since <span className="font-mono text-v-mixed">{data.earliest_date}</span>
           </p>
           {data.note && <p className="mt-1 text-sm text-ink-2">{data.note}</p>}
         </>
       ) : matches.length ? (
-        <p className="mt-2 text-sm text-ink-2">Similar frames found, but none with a date.</p>
+        <p className="mt-2 text-sm text-ink-2">Matches, no dates</p>
       ) : (
-        <p className="mt-2 text-sm text-ink-2">No earlier copies found.</p>
+        <p className="mt-2 text-sm text-ink-2">None found</p>
       )}
 
       {matches.length > 0 && (
         <ul className="mt-3 space-y-2">
-          {matches.slice(0, 4).map((m, i) => (
+          {matches.slice(0, 3).map((m, i) => (
             <li key={`${m.url}-${i}`}>
               <a href={m.url} target="_blank" rel="noreferrer" className="group block text-sm">
                 <span className="line-clamp-1 text-ink group-hover:underline">{m.title || m.source || displayHost(m.url)}</span>

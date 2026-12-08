@@ -17,6 +17,7 @@
     --ink-3: 136 142 153;
     --rule: 226 228 232;
     --accent: 10 140 130;
+    --accent-2: 37 99 235;
 
     --v-true: 22 150 90;
     --v-mostly-true: 104 150 30;
@@ -37,6 +38,7 @@
       --ink-3: 98 105 117;
       --rule: 34 37 43;
       --accent: 86 214 202;
+      --accent-2: 125 168 255;
 
       --v-true: 62 207 142;
       --v-mostly-true: 160 210 94;
@@ -106,6 +108,14 @@
 
   .btn-ghost {
     @apply btn border border-rule text-ink-2 hover:border-ink/40 hover:text-ink;
+  }
+
+  /* Accent gradient for a single highlighted word. */
+  .text-gradient {
+    background-image: linear-gradient(100deg, rgb(var(--accent)), rgb(var(--accent-2)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   /* Faint measurement grid behind the hero, fading out towards the edges. */

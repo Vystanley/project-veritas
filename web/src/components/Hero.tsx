@@ -5,36 +5,20 @@ interface Props {
   aside: ReactNode;
 }
 
-const PLATFORMS = ["TikTok", "Instagram", "X", "Facebook", "YouTube"];
-
 export function Hero({ form, aside }: Props) {
   return (
     <section aria-labelledby="hero-title" className="relative overflow-hidden">
       <div aria-hidden="true" className="grid-backdrop pointer-events-none absolute inset-0" />
-      <div className="relative mx-auto max-w-page px-5 pb-24 pt-16 sm:px-8 sm:pt-24 lg:pb-32">
-        <div className="grid items-start gap-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-20">
+      <div className="relative mx-auto max-w-page px-5 pb-24 pt-16 sm:px-8 sm:pt-24 lg:pb-32 lg:pt-28">
+        <div className="grid items-center gap-14 sm:gap-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
           <div>
-            <p className="label flex items-center gap-2">
-              <span className="h-1.5 w-1.5 bg-accent" aria-hidden="true" />
-              Video fact-checking
-            </p>
-            <h1
-              id="hero-title"
-              className="display mt-6 text-[46px] leading-[0.98] sm:text-[68px] lg:text-[84px]"
-            >
-              Is that video <span className="text-accent">actually</span> true?
+            <h1 id="hero-title" className="display text-[48px] leading-[0.96] sm:text-[72px] lg:text-[88px]">
+              Is that video <span className="text-gradient">actually</span> true?
             </h1>
-            <p className="mt-7 max-w-prose text-[17px] leading-relaxed text-ink-2">
-              Paste a link. Veritas checks every claim in the video against published sources and shows you the evidence.
-            </p>
-            <div className="mt-11 max-w-xl">{form}</div>
-            <ul className="mt-10 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
-              {PLATFORMS.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
+            <p className="mt-6 text-[17px] text-ink-2">Paste a link. Get a verdict with sources.</p>
+            <div className="mt-10 max-w-xl">{form}</div>
           </div>
-          <div className="lg:pt-14">{aside}</div>
+          <div className="px-6 sm:px-10">{aside}</div>
         </div>
       </div>
     </section>

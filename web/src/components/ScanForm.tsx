@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 
 const EXAMPLES = [
-  { label: "Chongqing’s “underground city”", url: "https://www.tiktok.com/@dylan.page/video/7456898678138146080" },
-  { label: "Flat-earth Antarctica", url: "https://www.tiktok.com/@flatearthantarctica/video/7625252294820465942" },
+  { label: "Chongqing", url: "https://www.tiktok.com/@dylan.page/video/7456898678138146080" },
+  { label: "Flat earth", url: "https://www.tiktok.com/@flatearthantarctica/video/7625252294820465942" },
 ];
 
 function initialUrl(): string {
@@ -35,7 +35,7 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
   return (
     <div>
       <form onSubmit={handleSubmit} noValidate>
-        <label htmlFor={inputId} className="label mb-2 block">
+        <label htmlFor={inputId} className="sr-only">
           Video link
         </label>
         <div className="flex flex-col gap-1 rounded border border-rule bg-sheet p-1 transition-colors focus-within:border-accent has-[input[aria-invalid=true]]:border-v-false sm:flex-row">
@@ -48,14 +48,14 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
             spellCheck={false}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="https://www.tiktok.com/@user/video/…"
+            placeholder="tiktok.com/@user/video/…"
             disabled={busy}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             className="h-11 w-full min-w-0 bg-transparent px-3 font-mono text-[13px] text-ink outline-none placeholder:text-ink-3/70 focus-visible:ring-0 disabled:opacity-60"
           />
           <button type="submit" disabled={busy} className="btn-primary h-11 shrink-0 px-6">
-            {busy ? "Checking…" : "Check video"}
+            {busy ? "Checking" : <>Check <span aria-hidden="true">→</span></>}
           </button>
         </div>
       </form>
@@ -66,19 +66,17 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
         </p>
       )}
 
-      <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
-        3 free checks a day · videos up to 5 min · TikTok works best
-      </p>
-
-      {!busy && (
-        <p className="mt-3 text-sm text-ink-2">
-          <span className="text-ink-3">No link? Try </span>
-          {EXAMPLES.map((ex, i) => (
-            <span key={ex.url}>
-              {i > 0 && <span className="text-ink-3"> or </span>}
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
+        <span>3 free / day</span>
+        <span aria-hidden="true" className="h-3 w-px bg-rule" />
+        {!busy && (
+          <>
+            <span>Try</span>
+            {EXAMPLES.map((ex) => (
               <button
+                key={ex.url}
                 type="button"
-                className="link rounded-sm text-ink"
+                className="rounded-sm border border-rule px-2 py-1 text-ink-2 transition-colors hover:border-accent hover:text-accent"
                 onClick={() => {
                   setValue(ex.url);
                   inputRef.current?.focus();
@@ -86,11 +84,10 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
               >
                 {ex.label}
               </button>
-            </span>
-          ))}
-          <span className="text-ink-3">.</span>
-        </p>
-      )}
+            ))}
+          </>
+        )}
+      </div>
     </div>
   );
 }

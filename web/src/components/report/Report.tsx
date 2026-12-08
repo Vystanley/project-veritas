@@ -52,25 +52,25 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
           {displayHost(url)} <span aria-hidden="true">↗</span>
         </a>
         <span className="font-mono text-xs text-ink-3">{platform}</span>
-        <span className="font-mono text-xs text-ink-3 sm:ml-auto">checked in {formatDuration(seconds)}</span>
+        <span className="font-mono text-xs tabular-nums text-ink-3 sm:ml-auto">{formatDuration(seconds)}</span>
       </div>
 
       {/* Verdict */}
       <div className="grid gap-8 pt-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12 md:pt-10">
         <div>
-          <p className="label">Overall verdict</p>
+          <p className="label">Verdict</p>
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className={`display mt-3 text-5xl leading-[0.95] outline-none sm:text-6xl lg:text-7xl ${verdict.text}`}
+            className={`display mt-3 text-5xl leading-[0.95] outline-none focus-visible:ring-0 sm:text-6xl lg:text-7xl ${verdict.text}`}
           >
             {verdict.label}
           </h2>
           <div className="mt-6 max-w-xs">
             <VerdictMeter verdict={verdict} />
           </div>
-          <p className="mt-4 text-sm text-ink-2">
-            Model confidence <span className="font-mono tabular-nums text-ink">{confidence}%</span>
+          <p className="label mt-4">
+            Confidence <span className="tabular-nums text-ink">{confidence}%</span>
           </p>
         </div>
 
@@ -78,14 +78,14 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
           {result.summary ? (
             <p className="text-lg leading-relaxed text-ink sm:text-xl sm:leading-relaxed">{result.summary}</p>
           ) : (
-            <p className="text-ink-2">No summary was returned for this video.</p>
+            <p className="text-ink-3">No summary.</p>
           )}
           <div className="mt-6 flex flex-wrap gap-2">
             <button type="button" onClick={handleCopy} className="btn-ghost">
-              {copied ? "Copied" : "Copy summary"}
+              {copied ? "Copied" : "Copy"}
             </button>
             <button type="button" onClick={onReset} className="btn-primary">
-              Check another video
+              New check <span aria-hidden="true">→</span>
             </button>
           </div>
           <p className="sr-only" aria-live="polite">
@@ -98,13 +98,11 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
       <div className="mt-14 grid gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
         <div className="min-w-0 space-y-14">
           <section aria-labelledby="claims-title">
-            <SectionHeading id="claims-title" title="What the video claims" count={claims.length} />
+            <SectionHeading id="claims-title" title="Claims" count={claims.length} />
             {claims.length ? (
               <ClaimList claims={claims} sources={sources} />
             ) : (
-              <p className="mt-4 text-ink-2">
-                No checkable factual claims were found. Opinion, jokes and personal stories can’t be fact-checked.
-              </p>
+              <p className="mt-4 text-ink-3">No checkable claims found.</p>
             )}
           </section>
 
@@ -117,7 +115,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
 
           {(result.transcript || result.visual_description) && (
             <section aria-labelledby="raw-title">
-              <SectionHeading id="raw-title" title="What Veritas heard and saw" />
+              <SectionHeading id="raw-title" title="Raw data" />
               <div className="mt-2">
                 {result.transcript && <Disclosure title="Transcript">{result.transcript}</Disclosure>}
                 {result.visual_description && <Disclosure title="On screen">{result.visual_description}</Disclosure>}
@@ -126,7 +124,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
           )}
         </div>
 
-        <aside className="lg:sticky lg:top-6 lg:self-start">
+        <aside className="lg:sticky lg:top-20 lg:self-start">
           <Signals deepfake={result.deepfake} reverseImage={result.reverse_image} />
         </aside>
       </div>

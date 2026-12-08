@@ -2,7 +2,7 @@ import { SiteHeader } from "./components/SiteHeader";
 import { Hero } from "./components/Hero";
 import { ScanForm } from "./components/ScanForm";
 import { ScanProgress } from "./components/ScanProgress";
-import { SampleReport } from "./components/SampleReport";
+import { ScanVisual } from "./components/ScanVisual";
 import { Report } from "./components/report/Report";
 import { Method } from "./components/Method";
 import { SiteFooter } from "./components/SiteFooter";
@@ -58,7 +58,7 @@ export default function App() {
                   onCancel={cancel}
                 />
               ) : (
-                <SampleReport />
+                <ScanVisual />
               )
             }
           />

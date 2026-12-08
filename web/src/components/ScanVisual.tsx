@@ -68,7 +68,7 @@ export function ScanVisual({ progress }: Props) {
         return (
           <div
             key={s.label}
-            className={`absolute w-[84px] rounded-lg border bg-sheet/60 px-2 py-1.5 sm:w-[104px] sm:px-2.5 sm:py-2 backdrop-blur-sm transition-all duration-500 ${PANEL_POS[i]} ${
+            className={`absolute w-[84px] rounded-lg border bg-sheet/85 px-2 py-1.5 sm:w-[104px] sm:px-2.5 sm:py-2 transition-[border-color,box-shadow] duration-500 ${PANEL_POS[i]} ${
               state === "active"
                 ? "border-accent-2/70 shadow-[0_0_24px_rgb(var(--accent-2)/0.35)]"
                 : state === "done"

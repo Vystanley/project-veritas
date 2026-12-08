@@ -17,7 +17,12 @@ interface Point {
 
 type Vec = [number, number, number];
 
-const STEP = 0.028; // spacing between points along a line
+const STEP = 0.032; // spacing between points along a line
+const HUES = 6; // colour steps from the left bloc to the right one
+const ALPHAS = 8; // opacity steps for depth
+const BUCKETS = HUES * ALPHAS;
+const FRAME_MS = 1000 / 30;
+const MAX_DPR = 1.5;
 const TILT = 0.34; // radians: look down at the model slightly
 
 function line(out: Point[], a: Vec, b: Vec, step = STEP) {
@@ -145,8 +150,9 @@ function readRgb(name: string): Vec {
 /**
  * Slowly turning holographic building drawn as points on a canvas. Decorative
  * only. Colours come from the theme tokens (blue on one side, red on the
- * other), it pauses when off screen or in a background tab, and it draws one
- * still frame for visitors who prefer reduced motion.
+ * other). It is kept cheap: at most 30 frames a second, pixel ratio capped at
+ * 1.5, points batched by colour, and paused when off screen or in a
+ * background tab.
  */
 export function HoloBuilding({ scanning = false, className = "" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -158,23 +164,64 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
-    const points = [...building(), ...floor(), ...dust(140)];
+    // Flat typed arrays are much cheaper to walk every frame than objects.
+    const points = [...building(), ...floor(), ...dust(100)];
+    const n = points.length;
+    const mx = new Float32Array(n);
+    const my = new Float32Array(n);
+    const mz = new Float32Array(n);
+    const kind = new Uint8Array(n);
+    const hue = new Uint8Array(n);
+    points.forEach((p, i) => {
+      mx[i] = p.x;
+      my[i] = p.y;
+      mz[i] = p.z;
+      kind[i] = p.kind;
+      // Split down the middle: one bloc on each side, blending at the seam.
+      const t = Math.min(1, Math.max(0, (p.x + 0.12) / 0.24));
+      hue[i] = Math.round(t * (HUES - 1));
+    });
+
+    // Points are drawn in buckets that share one colour, so each frame sets
+    // fillStyle and fills a path at most HUES × ALPHAS times instead of once
+    // per point.
+    const sx = new Float32Array(n);
+    const sy = new Float32Array(n);
+    const ss = new Float32Array(n);
+    const bucketOf = new Uint8Array(n);
+    const order = new Uint32Array(n);
+    const starts = new Uint32Array(BUCKETS + 1);
+    const cursor = new Uint32Array(BUCKETS);
+    let palette: string[] = [];
+
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
 
-    let left = readRgb("--accent");
-    let right = readRgb("--accent-2");
     let dark = darkScheme.matches;
     let size = 0;
     let dpr = 1;
     let angle = -0.5;
-    let last = performance.now();
+    let last = 0;
     let frame = 0;
     let visible = true;
 
+    function buildPalette() {
+      const left = readRgb("--accent");
+      const right = readRgb("--accent-2");
+      palette = [];
+      for (let h = 0; h < HUES; h++) {
+        const t = h / (HUES - 1);
+        const r = Math.round(left[0] + (right[0] - left[0]) * t);
+        const g = Math.round(left[1] + (right[1] - left[1]) * t);
+        const b = Math.round(left[2] + (right[2] - left[2]) * t);
+        for (let a = 0; a < ALPHAS; a++) palette.push(`rgba(${r},${g},${b},${((a + 1) / ALPHAS).toFixed(3)})`);
+      }
+    }
+    buildPalette();
+
     function resize() {
       if (!canvas) return;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
       size = canvas.clientWidth;
       canvas.width = Math.round(size * dpr);
       canvas.height = Math.round(size * dpr);
@@ -182,10 +229,19 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
 
     function draw(now: number) {
       if (!ctx) return;
-      const dt = Math.min((now - last) / 1000, 0.05);
+      const loop = visible;
+      // Cap the frame rate: high-refresh screens would otherwise redraw the
+      // whole scene 120–165 times a second.
+      if (loop && last && now - last < FRAME_MS - 2) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
       const scan = scanningRef.current;
-      angle += dt * (scan ? 0.8 : 0.18);
+      // Visitors who prefer reduced motion still get the slow turn, at half
+      // speed: it is a gentle ambient rotation, not a jump or a zoom.
+      angle += dt * (scan ? 0.8 : 0.18) * (reduceMotion.matches ? 0.5 : 1);
 
       const w = size * dpr;
       const cx = w / 2;
@@ -194,52 +250,63 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
       // While a check runs, a scan plane rises through the model and loops.
       const plane = scan ? -0.95 + ((now / 2200) % 1) * 1.85 : 9;
 
-      ctx.clearRect(0, 0, w, w);
-      ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
-
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
       const cosT = Math.cos(TILT);
       const sinT = Math.sin(TILT);
 
-      for (const p of points) {
-        const x = p.x * cosA - p.z * sinA;
-        const z0 = p.x * sinA + p.z * cosA;
-        const y = p.y * cosT - z0 * sinT;
-        const z = p.y * sinT + z0 * cosT;
+      starts.fill(0);
+      for (let i = 0; i < n; i++) {
+        const x = mx[i] * cosA - mz[i] * sinA;
+        const z0 = mx[i] * sinA + mz[i] * cosA;
+        const y = my[i] * cosT - z0 * sinT;
+        const z = my[i] * sinT + z0 * cosT;
 
         const depth = (z + 1.6) / 3.2; // 0 back … 1 front
         const persp = 1 + z * 0.1;
-        const px = cx + x * R * persp;
-        const py = cy - y * R * persp;
+        const k = kind[i];
+        const hit = k === 0 && Math.abs(my[i] - plane) < 0.035;
+        const alpha = hit ? 1 : k === 2 ? 0.35 : k === 1 ? 0.12 + depth * 0.35 : 0.22 + depth * 0.78;
+        const level = Math.min(ALPHAS - 1, Math.max(0, Math.round(alpha * ALPHAS) - 1));
 
-        // Split down the middle: one bloc on each side, blending at the seam.
-        const t = Math.min(1, Math.max(0, (p.x + 0.12) / 0.24));
-        const r = left[0] + (right[0] - left[0]) * t;
-        const g = left[1] + (right[1] - left[1]) * t;
-        const b = left[2] + (right[2] - left[2]) * t;
+        sx[i] = cx + x * R * persp;
+        sy[i] = cy - y * R * persp;
+        ss[i] = (hit ? 2.4 : k === 2 ? 1.1 : k === 1 ? 0.9 : 0.8 + depth * 1.1) * dpr;
+        const bucket = hue[i] * ALPHAS + level;
+        bucketOf[i] = bucket;
+        starts[bucket + 1]++;
+      }
+      for (let b = 0; b < BUCKETS; b++) starts[b + 1] += starts[b];
+      cursor.set(starts.subarray(0, BUCKETS));
+      for (let i = 0; i < n; i++) order[cursor[bucketOf[i]]++] = i;
 
-        const hit = p.kind === 0 && Math.abs(p.y - plane) < 0.035;
-        let alpha = p.kind === 2 ? 0.35 : p.kind === 1 ? 0.12 + depth * 0.35 : 0.22 + depth * 0.78;
-        if (hit) alpha = 1;
-        const s = (hit ? 2.4 : p.kind === 2 ? 1.1 : p.kind === 1 ? 0.9 : 0.8 + depth * 1.1) * dpr;
-
-        ctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${alpha})`;
-        ctx.fillRect(px - s / 2, py - s / 2, s, s);
+      ctx.clearRect(0, 0, w, w);
+      ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
+      for (let b = 0; b < BUCKETS; b++) {
+        const from = starts[b];
+        const to = starts[b + 1];
+        if (from === to) continue;
+        ctx.fillStyle = palette[b];
+        ctx.beginPath();
+        for (let j = from; j < to; j++) {
+          const i = order[j];
+          const s = ss[i];
+          ctx.rect(sx[i] - s / 2, sy[i] - s / 2, s, s);
+        }
+        ctx.fill();
       }
 
-      if (!reduceMotion.matches && visible) frame = requestAnimationFrame(draw);
+      if (loop) frame = requestAnimationFrame(draw);
     }
 
     function start() {
       cancelAnimationFrame(frame);
-      last = performance.now();
+      last = 0;
       frame = requestAnimationFrame(draw);
     }
 
     function onTheme() {
-      left = readRgb("--accent");
-      right = readRgb("--accent-2");
+      buildPalette();
       dark = darkScheme.matches;
       start();
     }
@@ -262,7 +329,6 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
     }
     document.addEventListener("visibilitychange", onVisibility);
     darkScheme.addEventListener("change", onTheme);
-    reduceMotion.addEventListener("change", start);
 
     return () => {
       cancelAnimationFrame(frame);
@@ -270,7 +336,6 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
       io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       darkScheme.removeEventListener("change", onTheme);
-      reduceMotion.removeEventListener("change", start);
     };
   }, []);
 

@@ -121,7 +121,9 @@ export default function VerifyEmailScreen() {
           {code.map((digit, i) => (
             <TextInput
               key={i}
-              ref={el => inputs.current[i] = el}
+              ref={el => {
+                inputs.current[i] = el;
+              }}
               style={[styles.codeInput, digit ? styles.codeInputFilled : null]}
               value={digit}
               onChangeText={t => handleChange(t, i)}

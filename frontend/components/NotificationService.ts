@@ -7,7 +7,8 @@ const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 // Configure how notifications are shown when app is in foreground
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: false,
   }),

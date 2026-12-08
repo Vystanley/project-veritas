@@ -17,7 +17,7 @@ export function Hero({ form, aside }: Props) {
         <div className="grid items-center gap-14 sm:gap-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
           <div>
             <h1 id="hero-title" className="display text-[34px] leading-[1.05] sm:text-[52px] lg:text-[64px]">
-              Is that video <span className="text-gradient">actually</span> true?
+              Is that news <span className="text-gradient">actually</span> true?
             </h1>
             <p className="mt-6 text-[17px] text-ink-2">Paste a link. Get a verdict with sources.</p>
             <div className="mt-10 max-w-xl">{form}</div>

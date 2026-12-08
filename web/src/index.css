@@ -3,21 +3,21 @@
 @tailwind utilities;
 
 /*
- * Palette: deep indigo neutrals, hairline rules and two neon signals
- * (cyan and magenta). Values are RGB triplets so Tailwind can apply
+ * Palette: charcoal and ice neutrals with two opposing signals, blue and
+ * red, like a map of rival blocs. Values are RGB triplets so Tailwind can apply
  * opacity (bg-ink/5 etc). Dark is the signature look; light follows the
  * visitor's system setting.
  */
 @layer base {
   :root {
-    --paper: 247 248 249;
-    --sheet: 255 255 255;
-    --ink: 11 12 14;
-    --ink-2: 75 82 94;
-    --ink-3: 136 142 153;
-    --rule: 226 228 232;
-    --accent: 8 140 176;
-    --accent-2: 192 38 211;
+    --paper: 231 238 241;
+    --sheet: 246 249 250;
+    --ink: 14 20 28;
+    --ink-2: 66 80 94;
+    --ink-3: 118 132 146;
+    --rule: 200 211 217;
+    --accent: 28 76 214;
+    --accent-2: 200 24 34;
 
     --v-true: 22 150 90;
     --v-mostly-true: 104 150 30;
@@ -31,14 +31,14 @@
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: 8 7 20;
-      --sheet: 17 15 36;
-      --ink: 238 236 250;
-      --ink-2: 164 160 190;
-      --ink-3: 104 100 134;
-      --rule: 38 35 68;
-      --accent: 72 222 255;
-      --accent-2: 236 72 255;
+      --paper: 13 14 17;
+      --sheet: 22 23 28;
+      --ink: 234 240 243;
+      --ink-2: 160 168 178;
+      --ink-3: 106 112 124;
+      --rule: 44 46 54;
+      --accent: 70 116 255;
+      --accent-2: 236 48 56;
 
       --v-true: 62 207 142;
       --v-mostly-true: 160 210 94;

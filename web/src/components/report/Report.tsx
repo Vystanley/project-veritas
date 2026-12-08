@@ -62,7 +62,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className={`display mt-3 text-5xl leading-[0.95] outline-none focus-visible:ring-0 sm:text-6xl lg:text-7xl ${verdict.text}`}
+            className={`display mt-3 text-4xl leading-[1.02] outline-none focus-visible:ring-0 sm:text-5xl lg:text-[52px] ${verdict.text}`}
           >
             {verdict.label}
           </h2>

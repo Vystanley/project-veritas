@@ -1,4 +1,4 @@
-import { EyeMark } from "./Brand";
+import { ParticleGlobe } from "./ParticleGlobe";
 
 /** The four pipeline stages, placed around the ring. Thresholds match the
  * progress values the backend reports (services/fact_check.py). */
@@ -29,8 +29,9 @@ interface Props {
 }
 
 /**
- * Decorative radar-style scanner. Idle it sweeps slowly; during a check the
- * sweep speeds up, the progress arc fills and the current stage lights up.
+ * Decorative scanner: a particle globe inside a measuring ring. During a
+ * check the globe spins faster, the progress arc fills and the current stage
+ * lights up.
  * Purely visual: progress is announced in text by the parent.
  */
 export function ScanVisual({ progress }: Props) {
@@ -43,14 +44,11 @@ export function ScanVisual({ progress }: Props) {
   return (
     <div aria-hidden="true" className="relative mx-auto aspect-square w-full max-w-[300px] sm:max-w-[360px]">
       {/* glow */}
-      <div className="absolute inset-[-20%] rounded-full bg-[radial-gradient(circle,rgb(var(--accent)/0.16),transparent_62%)]" />
+      <div className="absolute inset-[-20%] rounded-full bg-[radial-gradient(circle,rgb(var(--accent)/0.14),rgb(var(--accent-2)/0.06)_40%,transparent_65%)]" />
 
-      {/* sweep */}
-      <div className="absolute inset-[6%] overflow-hidden rounded-full">
-        <div
-          className={`absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,rgb(var(--accent)/0.38),rgb(var(--accent)/0.06)_22%,transparent_32%)] motion-safe:animate-[spin_var(--sweep)_linear_infinite]`}
-          style={{ ["--sweep" as string]: running ? "1.6s" : "6s" }}
-        />
+      {/* globe */}
+      <div className="absolute inset-[7%]">
+        <ParticleGlobe scanning={running} />
       </div>
 
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
@@ -67,13 +65,7 @@ export function ScanVisual({ progress }: Props) {
             strokeWidth="0.35"
           />
         ))}
-        {/* rings */}
         <circle cx="50" cy="50" r={r} fill="none" className="stroke-rule" strokeWidth="0.3" />
-        <circle cx="50" cy="50" r="32" fill="none" className="stroke-rule" strokeWidth="0.3" strokeDasharray="0.6 1.4" />
-        <circle cx="50" cy="50" r="18" fill="none" className="stroke-rule" strokeWidth="0.3" />
-        {/* crosshair */}
-        <line x1="50" y1="8" x2="50" y2="92" className="stroke-rule" strokeWidth="0.2" />
-        <line x1="8" y1="50" x2="92" y2="50" className="stroke-rule" strokeWidth="0.2" />
         {/* progress arc */}
         {running && (
           <circle
@@ -89,34 +81,7 @@ export function ScanVisual({ progress }: Props) {
             transform="rotate(-90 50 50)"
           />
         )}
-        {/* blips */}
-        {[
-          [68, 30],
-          [30, 63],
-          [61, 71],
-        ].map(([x, y], i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={y}
-            r="0.9"
-            className="fill-accent motion-safe:animate-pulse"
-            style={{ animationDelay: `${i * 0.7}s` }}
-          />
-        ))}
       </svg>
-
-      {/* centre */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        {running ? (
-          <span className="font-mono text-3xl font-medium tabular-nums tracking-tight text-ink sm:text-4xl">
-            {Math.round(pct)}
-            <span className="text-ink-3">%</span>
-          </span>
-        ) : (
-          <EyeMark className="h-6 w-auto text-accent sm:h-7" />
-        )}
-      </div>
 
       {/* stage labels */}
       <div className="absolute inset-0">

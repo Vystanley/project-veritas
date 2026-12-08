@@ -16,6 +16,7 @@ export default {
         "ink-3": token("ink-3"),
         rule: token("rule"),
         accent: token("accent"),
+        "accent-2": token("accent-2"),
         "v-true": token("v-true"),
         "v-mostly-true": token("v-mostly-true"),
         "v-mixed": token("v-mixed"),
@@ -25,6 +26,7 @@ export default {
       },
       fontFamily: {
         sans: ['"Geist Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["Unbounded", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ['"Geist Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
       borderRadius: {

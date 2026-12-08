@@ -25,7 +25,7 @@ export function Method() {
         </div>
 
         {/* 1px gaps over a rule-coloured background draw the cell borders. */}
-        <ol className="mt-10 grid gap-px overflow-hidden rounded border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, i) => (
             <li key={step.title} className="bg-paper p-6 sm:p-7">
               <span className="font-mono text-[11px] text-accent">0{i + 1}</span>

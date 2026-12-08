@@ -84,9 +84,9 @@
 }
 
 @layer components {
-  /* Large headings: tight, medium-weight grotesk. */
+  /* Large headings: wide, light geometric display face. */
   .display {
-    @apply font-sans font-medium tracking-[-0.035em] text-ink;
+    @apply font-display font-light tracking-[-0.03em] text-ink;
   }
 
   /* Small uppercase monospace label used for kickers and metadata. */
@@ -99,7 +99,7 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed;
   }
 
   .btn-primary {
@@ -116,6 +116,21 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+  }
+
+  /* HUD-style corner brackets around a box. */
+  .hud-corners {
+    --c: rgb(var(--ink-3) / 0.7);
+    --l: 12px;
+    background:
+      linear-gradient(var(--c), var(--c)) left top / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) left top / 1px var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) right top / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) right top / 1px var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) left bottom / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) left bottom / 1px var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) right bottom / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) right bottom / 1px var(--l) no-repeat;
   }
 
   /* Faint measurement grid behind the hero, fading out towards the edges. */

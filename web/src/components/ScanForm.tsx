@@ -38,7 +38,7 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
         <label htmlFor={inputId} className="sr-only">
           Video link
         </label>
-        <div className="flex flex-col gap-1 rounded border border-rule bg-sheet p-1 transition-colors focus-within:border-accent has-[input[aria-invalid=true]]:border-v-false sm:flex-row">
+        <div className="flex flex-col gap-1 rounded-3xl border border-rule bg-sheet/70 p-1.5 backdrop-blur sm:rounded-full transition-colors focus-within:border-accent has-[input[aria-invalid=true]]:border-v-false sm:flex-row">
           <input
             ref={inputRef}
             id={inputId}
@@ -52,7 +52,7 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
             disabled={busy}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
-            className="h-11 w-full min-w-0 bg-transparent px-3 font-mono text-[13px] text-ink outline-none placeholder:text-ink-3/70 focus-visible:ring-0 disabled:opacity-60"
+            className="h-11 w-full min-w-0 bg-transparent px-4 font-mono text-[13px] text-ink outline-none placeholder:text-ink-3/70 focus-visible:ring-0 disabled:opacity-60"
           />
           <button type="submit" disabled={busy} className="btn-primary h-11 shrink-0 px-6">
             {busy ? "Checking" : <>Check <span aria-hidden="true">→</span></>}
@@ -68,15 +68,15 @@ export function ScanForm({ busy, error, onSubmit }: Props) {
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
         <span>3 free / day</span>
-        <span aria-hidden="true" className="h-3 w-px bg-rule" />
         {!busy && (
           <>
+            <span aria-hidden="true" className="h-3 w-px bg-rule" />
             <span>Try</span>
             {EXAMPLES.map((ex) => (
               <button
                 key={ex.url}
                 type="button"
-                className="rounded-sm border border-rule px-2 py-1 text-ink-2 transition-colors hover:border-accent hover:text-accent"
+                className="rounded-full border border-rule px-3 py-1 normal-case tracking-[0.04em] text-ink-2 transition-colors hover:border-accent hover:text-accent"
                 onClick={() => {
                   setValue(ex.url);
                   inputRef.current?.focus();

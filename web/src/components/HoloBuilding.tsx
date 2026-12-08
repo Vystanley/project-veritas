@@ -164,7 +164,6 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
 
     let left = readRgb("--accent");
     let right = readRgb("--accent-2");
-    let mid = readRgb("--ink");
     let dark = darkScheme.matches;
     let size = 0;
     let dpr = 1;
@@ -214,12 +213,11 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
         const px = cx + x * R * persp;
         const py = cy - y * R * persp;
 
-        // Split down the middle: one bloc on each side, a pale seam between.
-        const side = p.x < 0 ? left : right;
-        const seam = Math.max(0, 1 - Math.abs(p.x) / 0.09) * 0.85;
-        const r = side[0] + (mid[0] - side[0]) * seam;
-        const g = side[1] + (mid[1] - side[1]) * seam;
-        const b = side[2] + (mid[2] - side[2]) * seam;
+        // Split down the middle: one bloc on each side, blending at the seam.
+        const t = Math.min(1, Math.max(0, (p.x + 0.12) / 0.24));
+        const r = left[0] + (right[0] - left[0]) * t;
+        const g = left[1] + (right[1] - left[1]) * t;
+        const b = left[2] + (right[2] - left[2]) * t;
 
         const hit = p.kind === 0 && Math.abs(p.y - plane) < 0.035;
         let alpha = p.kind === 2 ? 0.35 : p.kind === 1 ? 0.12 + depth * 0.35 : 0.22 + depth * 0.78;
@@ -242,7 +240,6 @@ export function HoloBuilding({ scanning = false, className = "" }: Props) {
     function onTheme() {
       left = readRgb("--accent");
       right = readRgb("--accent-2");
-      mid = readRgb("--ink");
       dark = darkScheme.matches;
       start();
     }

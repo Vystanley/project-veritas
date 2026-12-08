@@ -50,13 +50,12 @@ export function ScanVisual({ progress }: Props) {
   return (
     <div aria-hidden="true" className="relative mx-auto aspect-square w-full max-w-[320px] sm:max-w-[420px]">
       {/* ambient glow: one colour per side */}
-      <div className="absolute inset-[-10%] bg-[radial-gradient(38%_42%_at_32%_55%,rgb(var(--accent)/0.18),transparent),radial-gradient(38%_42%_at_68%_55%,rgb(var(--accent-2)/0.18),transparent)]" />
+      <div className="absolute inset-[-10%] bg-[radial-gradient(38%_42%_at_32%_55%,rgb(var(--accent)/0.26),transparent),radial-gradient(38%_42%_at_68%_55%,rgb(var(--accent-2)/0.26),transparent)]" />
 
       {/* stage lights */}
       <div className="absolute inset-x-0 -top-[12%] h-[80%] opacity-60 dark:opacity-100">
-        <span className="absolute left-[18%] top-0 h-full w-[22%] origin-top -rotate-[14deg] bg-gradient-to-b from-accent/30 to-transparent blur-md [clip-path:polygon(45%_0,55%_0,100%_100%,0_100%)]" />
-        <span className="absolute left-[39%] top-0 h-full w-[22%] bg-gradient-to-b from-ink/15 to-transparent blur-md [clip-path:polygon(45%_0,55%_0,100%_100%,0_100%)]" />
-        <span className="absolute right-[18%] top-0 h-full w-[22%] origin-top rotate-[14deg] bg-gradient-to-b from-accent-2/30 to-transparent blur-md [clip-path:polygon(45%_0,55%_0,100%_100%,0_100%)]" />
+        <span className="absolute left-[24%] top-0 h-full w-[24%] origin-top -rotate-[10deg] bg-gradient-to-b from-accent/30 to-transparent blur-md [clip-path:polygon(45%_0,55%_0,100%_100%,0_100%)]" />
+        <span className="absolute right-[24%] top-0 h-full w-[24%] origin-top rotate-[10deg] bg-gradient-to-b from-accent-2/30 to-transparent blur-md [clip-path:polygon(45%_0,55%_0,100%_100%,0_100%)]" />
       </div>
 
       <div className="absolute inset-0">

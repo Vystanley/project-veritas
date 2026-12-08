@@ -1,6 +1,8 @@
-# Veritas - AI Fact-Checker for Short-Form Video
+# Veritas - AI Fact-Checker for Political News Videos
 
-**Every day, millions of people scroll through TikTok, Instagram Reels, and YouTube Shorts. Some of those videos contain misinformation that spreads faster than anyone can debunk it. I built Veritas to try and change that.**
+![Veritas: Is that news actually true?](web/public/og.png)
+
+**Every day, millions of people scroll through TikTok, Instagram Reels, and YouTube Shorts, and more and more of what they watch is political news. Some of it spreads misinformation faster than anyone can debunk it. I built Veritas to try and change that.**
 
 Paste a video link. In under 2 minutes, Veritas downloads the video, transcribes what's being said, reads what's shown on screen, searches the web for real sources, checks for recycled footage, runs a deepfake scan, and gives you a verdict with per-claim citations so you can see *exactly* why something is true, false, or somewhere in between.
 

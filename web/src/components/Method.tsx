@@ -17,7 +17,7 @@ export function Method() {
   return (
     <section id="method" aria-labelledby="method-title" className="scroll-mt-14 border-t border-rule">
       <div className="mx-auto max-w-page px-5 py-20 sm:px-8 sm:py-28">
-        <div className="flex items-baseline justify-between gap-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
           <h2 id="method-title" className="display text-3xl sm:text-4xl">
             How it works
           </h2>

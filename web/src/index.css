@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 /*
- * Palette: cool neutrals, hairline rules and a single teal signal colour
- * taken from the logo. Values are RGB triplets so Tailwind can apply
+ * Palette: deep indigo neutrals, hairline rules and two neon signals
+ * (cyan and magenta). Values are RGB triplets so Tailwind can apply
  * opacity (bg-ink/5 etc). Dark is the signature look; light follows the
  * visitor's system setting.
  */
@@ -16,8 +16,8 @@
     --ink-2: 75 82 94;
     --ink-3: 136 142 153;
     --rule: 226 228 232;
-    --accent: 10 140 130;
-    --accent-2: 37 99 235;
+    --accent: 8 140 176;
+    --accent-2: 192 38 211;
 
     --v-true: 22 150 90;
     --v-mostly-true: 104 150 30;
@@ -31,14 +31,14 @@
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: 9 10 12;
-      --sheet: 16 18 21;
-      --ink: 236 238 241;
-      --ink-2: 158 164 175;
-      --ink-3: 98 105 117;
-      --rule: 34 37 43;
-      --accent: 86 214 202;
-      --accent-2: 125 168 255;
+      --paper: 8 7 20;
+      --sheet: 17 15 36;
+      --ink: 238 236 250;
+      --ink-2: 164 160 190;
+      --ink-3: 104 100 134;
+      --rule: 38 35 68;
+      --accent: 72 222 255;
+      --accent-2: 236 72 255;
 
       --v-true: 62 207 142;
       --v-mostly-true: 160 210 94;

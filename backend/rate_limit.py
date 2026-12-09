@@ -2,13 +2,17 @@
 
 The app runs behind Render's reverse proxy, so ``request.client.host`` is the
 proxy, not the visitor. Keying on it would make every visitor share one
-bucket: three demo scans a day for the whole internet. Instead the key comes
-from ``X-Forwarded-For``.
+bucket: three demo scans a day for the whole internet.
 
-Each proxy *appends* the address it received the request from, and a client
-can send its own fake entries at the front. So the trustworthy entry is
-counted from the right: with ``TRUSTED_PROXY_HOPS=1`` (Render alone) it is the
-last one. If another proxy (e.g. Cloudflare) sits in front, raise the value.
+Render puts Cloudflare in front of every service. Cloudflare sets
+``CF-Connecting-IP`` to the visitor's address and overwrites any value the
+client sent, so that header is used when present (``CLIENT_IP_HEADER``; set it
+to an empty string on hosts without Cloudflare, where a client could fake it).
+
+Otherwise the key comes from ``X-Forwarded-For``. Each proxy *appends* the
+address it received the request from, and a client can send its own fake
+entries at the front, so the trustworthy entry is counted from the right:
+``TRUSTED_PROXY_HOPS`` is the number of proxies that append to it.
 
 Tunable per-route with ``@limiter.limit("N/unit")``. The default limits are a
 safety net against runaway clients on routes without their own limit.
@@ -32,7 +36,12 @@ def _trusted_hops() -> int:
 
 
 def client_ip(request: Request) -> str:
-    """Best-effort visitor IP behind ``TRUSTED_PROXY_HOPS`` reverse proxies."""
+    """Best-effort visitor IP behind Cloudflare or ``TRUSTED_PROXY_HOPS`` proxies."""
+    header = os.environ.get("CLIENT_IP_HEADER", "cf-connecting-ip").strip()
+    if header:
+        value = request.headers.get(header, "").strip()
+        if value:
+            return value
     hops = _trusted_hops()
     forwarded = request.headers.get("x-forwarded-for", "")
     chain = [part.strip() for part in forwarded.split(",") if part.strip()]

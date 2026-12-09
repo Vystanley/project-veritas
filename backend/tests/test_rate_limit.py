@@ -36,6 +36,19 @@ def test_client_ip(monkeypatch, xff, hops, expected):
     assert client_ip(make_request(xff)) == expected
 
 
+def test_cloudflare_header_wins_over_forwarded_for(monkeypatch):
+    monkeypatch.delenv("CLIENT_IP_HEADER", raising=False)
+    request = Request({
+        "type": "http",
+        "headers": Headers({"cf-connecting-ip": "198.51.100.7", "x-forwarded-for": "6.6.6.6, 10.1.1.1"}).raw,
+        "client": ("10.0.0.1", 1234),
+    })
+    assert client_ip(request) == "198.51.100.7"
+    monkeypatch.setenv("CLIENT_IP_HEADER", "")  # hosts without Cloudflare
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
+    assert client_ip(request) == "10.1.1.1"
+
+
 @pytest.fixture
 def client():
     limiter = Limiter(key_func=client_ip)

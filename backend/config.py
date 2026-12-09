@@ -18,6 +18,9 @@ STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "")
 # Signing secret of the Stripe webhook endpoint (whsec_...). Without it the
 # webhook is disabled and payments are confirmed via /payments/status only.
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+# Veritas is a demo: the plans are shown, but nobody can buy or be granted
+# premium unless this is switched on explicitly.
+PAYMENTS_ENABLED = os.environ.get("PAYMENTS_ENABLED", "").lower() in ("1", "true", "yes")
 
 # ---- Auth ----
 JWT_ALGORITHM = "HS256"

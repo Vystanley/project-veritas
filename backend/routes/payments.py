@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from auth import get_current_user
-from config import PLANS, STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET
+from config import PAYMENTS_ENABLED, PLANS, STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET
 from database import db
 from models import CheckoutRequest
 from services.payments import fulfil_paid_session
@@ -22,6 +22,8 @@ stripe.api_key = STRIPE_API_KEY
 
 
 def _require_stripe() -> None:
+    if not PAYMENTS_ENABLED:
+        raise HTTPException(status_code=503, detail="Payments are turned off in this demo")
     if not STRIPE_API_KEY:
         raise HTTPException(status_code=503, detail="Payments are not configured on this server")
 
@@ -94,7 +96,7 @@ async def get_payment_status(session_id: str, user=Depends(get_current_user)):
 async def stripe_webhook(request: Request):
     # Without signature verification anyone could post a fake "paid" event
     # for their own unpaid checkout and get premium for free.
-    if not STRIPE_WEBHOOK_SECRET:
+    if not PAYMENTS_ENABLED or not STRIPE_WEBHOOK_SECRET:
         raise HTTPException(status_code=503, detail="Webhook is not configured")
 
     payload = await request.body()

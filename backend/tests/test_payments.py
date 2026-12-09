@@ -137,6 +137,7 @@ def _paid_event(session_id: str) -> bytes:
 def client(fake_db, monkeypatch):
     monkeypatch.setattr(payments_routes, "STRIPE_WEBHOOK_SECRET", SECRET)
     monkeypatch.setattr(payments_routes, "STRIPE_API_KEY", "sk_test")
+    monkeypatch.setattr(payments_routes, "PAYMENTS_ENABLED", True)
     app = FastAPI()
     app.include_router(payments_routes.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "mallory"}
@@ -159,6 +160,16 @@ def test_webhook_rejects_wrong_secret(client, fake_db):
 def test_webhook_disabled_without_secret(client, monkeypatch):
     monkeypatch.setattr(payments_routes, "STRIPE_WEBHOOK_SECRET", "")
     assert client.post("/webhook/stripe", content=_paid_event("cs_1")).status_code == 503
+
+
+def test_demo_mode_blocks_checkout_status_and_webhook(client, fake_db, monkeypatch):
+    # Payments are off by default: nothing can grant premium.
+    monkeypatch.setattr(payments_routes, "PAYMENTS_ENABLED", False)
+    body = _paid_event("cs_1")
+    assert client.post("/payments/checkout", json={"plan": "premium_monthly", "origin_url": "https://x"}).status_code == 503
+    assert client.get("/payments/status/cs_1").status_code == 503
+    assert client.post("/webhook/stripe", content=body, headers={"Stripe-Signature": _signed(body)}).status_code == 503
+    assert fake_db.subscriptions.docs == []
 
 
 def test_webhook_accepts_signed_event(client, fake_db):

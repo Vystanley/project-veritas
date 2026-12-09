@@ -56,9 +56,13 @@ async def download_video(video_url: str, temp_dir: str) -> Optional[str]:
     ensure_ffmpeg()
     video_path = os.path.join(temp_dir, "video.mp4")
 
+    # TikTok lists every format with AAC audio, but its HEVC ("bytevc1")
+    # files often have no audio track at all, which left nothing to
+    # transcribe. H.264 files keep the audio, so ask for those first and
+    # check the result; the second strategy merges separate streams.
     strategies = [
-        ["-f", "best[ext=mp4]/best", "--merge-output-format", "mp4"],
-        ["-f", "best"],
+        ["-f", "b[vcodec^=h264]/b[vcodec^=avc]/b[ext=mp4]/b", "--merge-output-format", "mp4"],
+        ["-f", "bv*[vcodec^=avc]+ba/bv*+ba/b", "--merge-output-format", "mp4"],
     ]
 
     for i, extra_args in enumerate(strategies):
@@ -116,18 +120,38 @@ async def download_video(video_url: str, temp_dir: str) -> Optional[str]:
 
         if os.path.exists(video_path):
             logger.info(f"Video downloaded (strategy {i+1}): {video_path} ({os.path.getsize(video_path)} bytes)")
+            if i < len(strategies) - 1 and not await has_audio_stream(video_path):
+                logger.warning(f"Strategy {i+1} gave a file without audio; trying the next one")
+                video_path = os.path.join(temp_dir, "video.mp4")
+                continue
             return video_path
 
     return None
 
 
+async def has_audio_stream(video_path: str) -> bool:
+    """True if ffprobe finds an audio stream (or can't tell)."""
+    cmd = [FFPROBE_PATH, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", video_path]
+    try:
+        rc, stdout, _ = await _run_subprocess(cmd, timeout=15)
+    except Exception:
+        return True  # unknown: don't throw away a usable video
+    return rc != 0 or bool(stdout.strip())
+
+
 async def download_subtitles(video_url: str, temp_dir: str) -> Optional[str]:
-    """Try to download subtitles/captions from the video (YouTube fallback)."""
+    """Try to download subtitles/captions from the video.
+
+    Creator captions count as well as automatic ones: TikTok serves its
+    captions as regular subtitles in "eng-US", which "--write-auto-sub
+    --sub-lang en" never matched.
+    """
     sub_path = os.path.join(temp_dir, "subs")
     cmd = [
         YT_DLP_PATH,
-        "--write-auto-sub",
-        "--sub-lang", "en",
+        "--write-subs",
+        "--write-auto-subs",
+        "--sub-langs", "en.*,eng.*",
         "--skip-download",
         "--no-playlist",
         "-o", sub_path,
@@ -142,30 +166,34 @@ async def download_subtitles(video_url: str, temp_dir: str) -> Optional[str]:
         logger.warning(f"Subtitle subprocess error: {e}")
         return None
 
-    for f in os.listdir(temp_dir):
-        if f.endswith(".vtt") or f.endswith(".srt"):
-            vtt_path = os.path.join(temp_dir, f)
-            with open(vtt_path, "r") as fh:
-                content = fh.read()
-            lines = []
-            for line in content.split("\n"):
-                line = line.strip()
-                if not line or line.startswith("WEBVTT") or line.startswith("Kind:") or line.startswith("Language:"):
-                    continue
-                if "-->" in line:
-                    continue
-                clean = re.sub(r"<[^>]+>", "", line)
-                clean = clean.replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
-                if clean.strip():
-                    lines.append(clean.strip())
-            deduped = []
-            for l in lines:
-                if not deduped or l != deduped[-1]:
-                    deduped.append(l)
-            transcript = " ".join(deduped)
-            if len(transcript) > 10:
-                logger.info(f"Subtitles extracted: {len(transcript)} chars")
-                return transcript
+    # YouTube's "en-orig" is the spoken-language track; "en" may be a translation.
+    sub_files = sorted(
+        (f for f in os.listdir(temp_dir) if f.endswith((".vtt", ".srt"))),
+        key=lambda f: ("orig" not in f, f),
+    )
+    for f in sub_files:
+        vtt_path = os.path.join(temp_dir, f)
+        with open(vtt_path, "r", encoding="utf-8", errors="replace") as fh:
+            content = fh.read()
+        lines = []
+        for line in content.split("\n"):
+            line = line.strip()
+            if not line or line.startswith("WEBVTT") or line.startswith("Kind:") or line.startswith("Language:"):
+                continue
+            if "-->" in line:
+                continue
+            clean = re.sub(r"<[^>]+>", "", line)
+            clean = clean.replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
+            if clean.strip():
+                lines.append(clean.strip())
+        deduped = []
+        for l in lines:
+            if not deduped or l != deduped[-1]:
+                deduped.append(l)
+        transcript = " ".join(deduped)
+        if len(transcript) > 10:
+            logger.info(f"Subtitles extracted: {len(transcript)} chars")
+            return transcript
     return None
 
 
@@ -300,9 +328,9 @@ async def transcribe_audio(audio_path: str, temp_dir: str) -> str:
         duration_ms = len(audio)
         logger.info(f"Audio duration: {duration_ms/1000:.1f}s")
 
-        # Cap at 120s — balances speed with transcript completeness.
-        # Google free STT processes ~55s chunks sequentially; 120s = 2 chunks.
-        MAX_TRANSCRIBE_MS = 120_000
+        # Cap at 5 minutes, the longest video the public demo accepts.
+        # Google free STT handles ~55s chunks sequentially; 300s = 6 chunks.
+        MAX_TRANSCRIBE_MS = 300_000
         if duration_ms > MAX_TRANSCRIBE_MS:
             logger.info(f"Trimming audio from {duration_ms/1000:.0f}s to {MAX_TRANSCRIBE_MS/1000:.0f}s for transcription")
             audio = audio[:MAX_TRANSCRIBE_MS]

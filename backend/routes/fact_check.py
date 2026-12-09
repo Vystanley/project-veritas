@@ -27,6 +27,18 @@ DEMO_USER_PREFIX = "demo-"
 # in case the per-IP limit is bypassed (e.g. by spoofing or many IPs).
 DEMO_DAILY_TOTAL = os.environ.get("DEMO_DAILY_TOTAL", "60")
 
+# At most 3 scans a day from one IP address, counted across the public demo
+# and signed-in scans together: one bucket, so new accounts don't add more.
+SCANS_PER_IP_PER_DAY = 3
+scans_per_ip = limiter.shared_limit(
+    f"{SCANS_PER_IP_PER_DAY}/day",
+    scope="scans-per-ip",
+    error_message=(
+        f"You've used today's {SCANS_PER_IP_PER_DAY} free checks. "
+        "The limit resets in 24 hours."
+    ),
+)
+
 
 def _status_payload(job) -> dict:
     """Public view of a job for the polling endpoints."""
@@ -97,7 +109,7 @@ def _demo_user_id(request: Request) -> str:
 
 @router.post("")
 # Accounts are free to make, so the per-account quota alone doesn't bound cost.
-@limiter.limit("10/hour")
+@scans_per_ip
 async def fact_check(
     data: FactCheckRequest,
     background_tasks: BackgroundTasks,
@@ -153,16 +165,13 @@ async def fact_check_status(job_id: str, user=Depends(get_current_user)):
     key_func=lambda request: "demo-total",
     error_message="The free demo has hit its daily limit for everyone. Please try again tomorrow.",
 )
-@limiter.limit(
-    "3/day",
-    error_message="You've used today's 3 free demo checks. The limit resets in 24 hours.",
-)
+@scans_per_ip
 async def fact_check_demo(
     data: FactCheckRequest,
     background_tasks: BackgroundTasks,
     request: Request,
 ):
-    """Anonymous fact-check. Rate-limited to 3 per IP per day."""
+    """Anonymous fact-check. Shares the 3-per-IP-per-day limit with signed-in scans."""
     logger.info(f"Demo fact-check requested for URL: {data.video_url}")
     await _enforce_duration_limit(
         data.video_url, MAX_VIDEO_SECONDS_DEMO, require_known_duration=True,

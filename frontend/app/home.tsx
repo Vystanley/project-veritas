@@ -11,6 +11,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '../components/AuthContext';
 import { useSharedUrl, detectPlatform } from '../components/ShareIntentContext';
 import { colors, fonts, radius, spacing } from '../constants/theme';
+import { PAYMENTS_ENABLED, showPaymentsDemoNotice } from '../components/paymentsDemo';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
@@ -178,6 +179,7 @@ export default function HomeScreen() {
   }
 
   async function handleUpgrade(plan: string) {
+    if (!PAYMENTS_ENABLED) { showPaymentsDemoNotice(plan); return; }
     setUpgrading(true);
     try {
       const origin = typeof window !== 'undefined' ? window.location.origin : BACKEND_URL;

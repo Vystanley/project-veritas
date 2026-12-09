@@ -10,6 +10,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../components/AuthContext';
 import { colors, fonts, radius, spacing } from '../constants/theme';
+import { PAYMENTS_ENABLED, showPaymentsDemoNotice } from '../components/paymentsDemo';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
@@ -76,6 +77,7 @@ export default function SettingsScreen() {
   }
 
   async function handleRenew(plan: string) {
+    if (!PAYMENTS_ENABLED) { showPaymentsDemoNotice(plan); return; }
     setRenewing(true);
     try {
       const origin = typeof window !== 'undefined' ? window.location.origin : BACKEND_URL;

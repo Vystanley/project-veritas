@@ -215,7 +215,10 @@ ANTHROPIC_API_KEY=sk-ant-your-key-here
 JWT_SECRET=pick-a-long-random-string
 TAVILY_API_KEY=tvly-dev-...
 
-# Optional, payments (the webhook is disabled without its signing secret)
+# Optional, payments. Off by default: this is a demo, so the app shows the
+# plans but says payments are turned off. PAYMENTS_ENABLED=true (and
+# EXPO_PUBLIC_PAYMENTS_ENABLED=true for the app) turns on real Stripe checkout.
+PAYMENTS_ENABLED=false
 STRIPE_API_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 

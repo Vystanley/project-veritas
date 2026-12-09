@@ -7,10 +7,11 @@ get a verdict with citations.
 ## Stack
 
 - **Vite + React 18 + TypeScript**
-- **Tailwind CSS** - dark theme matching the mobile app
-- **lucide-react** icons
+- **Tailwind CSS** with CSS-variable colour tokens (light + dark)
+- Self-hosted fonts (Geist Sans, Geist Mono)
+- **Vitest** unit tests (`npm test`)
 - Talks to the Render-hosted Veritas API at `VITE_BACKEND_URL` via the
-  `/api/fact-check/demo` endpoints (no auth, rate-limited to 3/day per IP).
+  `/api/fact-check/demo` endpoints (no auth; 3 checks a day per visitor, plus a shared daily cap).
 
 ## Local development
 

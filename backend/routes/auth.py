@@ -1,12 +1,13 @@
 """Auth routes: register, login, email verification, /me."""
 
+import hmac
 import logging
-import random
 import re
+import secrets
 import uuid
 from datetime import datetime, timezone, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from auth import create_token, get_current_user, hash_password, verify_password
 from config import (
@@ -22,6 +23,7 @@ from models import (
     UserResponse,
     VerifyEmailRequest,
 )
+from rate_limit import limiter
 from services.referral import ensure_referral_code
 
 logger = logging.getLogger(__name__)
@@ -31,11 +33,30 @@ VALID_EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
 
 def generate_verification_code() -> str:
-    return str(random.randint(100000, 999999))
+    """Six-digit code from a cryptographically secure source."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+async def issue_verification_code(user_id: str, email: str) -> str:
+    """Replace any pending code for this user with a fresh one."""
+    code = generate_verification_code()
+    now = datetime.now(timezone.utc)
+    await db.verification_codes.delete_many({"user_id": user_id})
+    await db.verification_codes.insert_one({
+        "user_id": user_id,
+        "email": email,
+        "code": code,
+        "created_at": now.isoformat(),
+        "expires_at": (now + timedelta(minutes=VERIFICATION_CODE_EXPIRY_MINUTES)).isoformat(),
+    })
+    # Never log the code itself: logs are kept and read by more people than the user.
+    logger.info("Verification code issued for user %s (mock mode: %s)", user_id, EMAIL_MOCK_MODE)
+    return code
 
 
 @router.post("/register", response_model=AuthResponse)
-async def register(data: UserRegister):
+@limiter.limit("5/hour")
+async def register(request: Request, data: UserRegister):
     if not data.consent_accepted:
         raise HTTPException(status_code=400, detail="You must accept the Terms & Conditions to create an account")
     if not VALID_EMAIL_RE.match(data.email):
@@ -64,18 +85,7 @@ async def register(data: UserRegister):
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
     await ensure_referral_code(user_id)
-    code = generate_verification_code()
-    await db.verification_codes.delete_many({"user_id": user_id})
-    await db.verification_codes.insert_one({
-        "user_id": user_id,
-        "email": data.email,
-        "code": code,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "expires_at": (
-            datetime.now(timezone.utc) + timedelta(minutes=VERIFICATION_CODE_EXPIRY_MINUTES)
-        ).isoformat(),
-    })
-    logger.info(f"Verification code for {data.email}: {code} (mock mode: {EMAIL_MOCK_MODE})")
+    code = await issue_verification_code(user_id, data.email)
     return AuthResponse(
         token=create_token(user_id),
         user=UserResponse(id=user_id, name=data.name, email=data.email, email_verified=False),
@@ -84,14 +94,15 @@ async def register(data: UserRegister):
 
 
 @router.post("/verify-email")
-async def verify_email(data: VerifyEmailRequest, user=Depends(get_current_user)):
+@limiter.limit("10/15minutes")
+async def verify_email(request: Request, data: VerifyEmailRequest, user=Depends(get_current_user)):
     record = await db.verification_codes.find_one({"user_id": user["id"]}, {"_id": 0})
     if not record:
         raise HTTPException(status_code=400, detail="No verification code found. Please request a new one.")
     expires = datetime.fromisoformat(record["expires_at"])
     if datetime.now(timezone.utc) > expires:
         raise HTTPException(status_code=400, detail="Verification code has expired. Please request a new one.")
-    if record["code"] != data.code:
+    if not hmac.compare_digest(str(record["code"]), data.code.strip()):
         raise HTTPException(status_code=400, detail="Invalid verification code. Please try again.")
     await db.users.update_one({"id": user["id"]}, {"$set": {"email_verified": True}})
     await db.verification_codes.delete_many({"user_id": user["id"]})
@@ -99,28 +110,19 @@ async def verify_email(data: VerifyEmailRequest, user=Depends(get_current_user))
 
 
 @router.post("/resend-code")
-async def resend_verification_code(user=Depends(get_current_user)):
+@limiter.limit("5/hour")
+async def resend_verification_code(request: Request, user=Depends(get_current_user)):
     u = await db.users.find_one({"id": user["id"]}, {"_id": 0})
     if u and u.get("email_verified"):
         raise HTTPException(status_code=400, detail="Email is already verified")
-    code = generate_verification_code()
-    await db.verification_codes.delete_many({"user_id": user["id"]})
-    await db.verification_codes.insert_one({
-        "user_id": user["id"],
-        "email": user["email"],
-        "code": code,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "expires_at": (
-            datetime.now(timezone.utc) + timedelta(minutes=VERIFICATION_CODE_EXPIRY_MINUTES)
-        ).isoformat(),
-    })
-    logger.info(f"Resent verification code for {user['email']}: {code}")
+    code = await issue_verification_code(user["id"], user["email"])
     mock_code = code if EMAIL_MOCK_MODE else None
     return {"success": True, "message": "Verification code sent!", "verification_code": mock_code}
 
 
 @router.post("/login")
-async def login(data: UserLogin):
+@limiter.limit("10/minute")
+async def login(request: Request, data: UserLogin):
     user = await db.users.find_one({"email": data.email}, {"_id": 0})
     if not user or not verify_password(data.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
@@ -137,17 +139,7 @@ async def login(data: UserLogin):
     }
 
     if not verified:
-        code = generate_verification_code()
-        await db.verification_codes.delete_many({"user_id": user["id"]})
-        await db.verification_codes.insert_one({
-            "user_id": user["id"],
-            "email": user["email"],
-            "code": code,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "expires_at": (
-                datetime.now(timezone.utc) + timedelta(minutes=VERIFICATION_CODE_EXPIRY_MINUTES)
-            ).isoformat(),
-        })
+        code = await issue_verification_code(user["id"], user["email"])
         if EMAIL_MOCK_MODE:
             base_response["verification_code"] = code
 

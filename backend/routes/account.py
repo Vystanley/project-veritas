@@ -31,5 +31,7 @@ async def delete_account(user=Depends(get_current_user)):
     await db.referral_log.delete_many(
         {"$or": [{"referrer_user_id": uid}, {"referred_user_id": uid}]}
     )
+    await db.verification_codes.delete_many({"user_id": uid})
+    await db.fact_check_jobs.delete_many({"user_id": uid})
     logger.info(f"Deleted all data for user {uid}")
     return {"success": True, "message": "All your data has been permanently deleted."}

@@ -2,14 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Veritas · Is that news actually true?</title>
+    <meta
+      name="description"
+      content="Paste a TikTok, Instagram, X or Facebook link to a political news video. Veritas checks its claims against published sources and shows every link it used."
+    />
+    <meta name="theme-color" content="#E7EEF1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0D0E11" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Veritas checks if a short video is telling the truth. Paste a TikTok, YouTube, Instagram, or X link and get a verdict with sources you can read yourself." />
-    <meta property="og:title" content="Veritas - short-form video fact-checker" />
-    <meta property="og:description" content="Paste a link. Get a verdict with sources." />
-    <title>Veritas - short-form video fact-checker</title>
+    <link rel="apple-touch-icon" href="/favicon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Veritas" />
+    <meta property="og:title" content="Veritas · Is that news actually true?" />
+    <meta property="og:description" content="Fact-check political news videos. Paste a link, get a verdict with sources." />
+    <meta property="og:url" content="https://project-veritas-mauve.vercel.app/" />
+    <meta property="og:image" content="https://project-veritas-mauve.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Veritas: Is that news actually true? A blue and red holographic government building." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://project-veritas-mauve.vercel.app/og.png" />
   </head>
   <body>
+    <noscript>Veritas needs JavaScript to run the fact-check.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

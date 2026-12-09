@@ -121,7 +121,9 @@ export default function VerifyEmailScreen() {
           {code.map((digit, i) => (
             <TextInput
               key={i}
-              ref={el => inputs.current[i] = el}
+              ref={el => {
+                inputs.current[i] = el;
+              }}
               style={[styles.codeInput, digit ? styles.codeInputFilled : null]}
               value={digit}
               onChangeText={t => handleChange(t, i)}
@@ -176,7 +178,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { flex: 1, paddingHorizontal: 28, justifyContent: 'center', alignItems: 'center' },
   iconWrap: { width: 80, height: 80, borderRadius: 20, backgroundColor: colors.accentMuted, alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
-  title: { fontSize: 24, fontFamily: fonts.semiBold, color: colors.text, marginBottom: 10 },
+  title: { fontSize: 24, fontFamily: fonts.display, color: colors.text, marginBottom: 10 },
   subtitle: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 32 },
   emailText: { color: colors.accent, fontFamily: fonts.semiBold },
   codeRow: { flexDirection: 'row', gap: 10, marginBottom: 28 },

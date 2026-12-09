@@ -1,6 +1,8 @@
-# Veritas - AI Fact-Checker for Short-Form Video
+# Veritas - AI Fact-Checker for Political News Videos
 
-**Every day, millions of people scroll through TikTok, Instagram Reels, and YouTube Shorts. Some of those videos contain misinformation that spreads faster than anyone can debunk it. I built Veritas to try and change that.**
+![Veritas: Is that news actually true?](web/public/og.png)
+
+**Every day, millions of people scroll through TikTok, Instagram Reels, and YouTube Shorts, and more and more of what they watch is political news. Some of it spreads misinformation faster than anyone can debunk it. I built Veritas to try and change that.**
 
 Paste a video link. In under 2 minutes, Veritas downloads the video, transcribes what's being said, reads what's shown on screen, searches the web for real sources, checks for recycled footage, runs a deepfake scan, and gives you a verdict with per-claim citations so you can see *exactly* why something is true, false, or somewhere in between.
 
@@ -129,12 +131,20 @@ Project Veritas/
 |
 +-- web/                       React web frontend (Vercel)
 |   +-- src/
-|       +-- App.tsx              Main app with URL validation + polling
+|       +-- App.tsx              Page layout: idle -> checking -> report
+|       +-- hooks/
+|       |   +-- useFactCheck.ts    Scan state machine (reducer + cancel)
+|       +-- lib/
+|       |   +-- api.ts             API client: submit, poll, typed errors
+|       |   +-- url.ts             Link validation by hostname
+|       |   +-- verdict.ts         Free-text verdict -> fixed 5-step scale
+|       |   +-- report.ts          Claim footnotes, copy-to-clipboard text
+|       |   +-- *.test.ts          Vitest unit tests
 |       +-- components/
-|       |   +-- Hero.tsx           Landing page + input
-|       |   +-- Results.tsx        Verdict card + claims + copy button
-|       |   +-- HowItWorks.tsx     Pipeline explanation
-|       +-- api.ts               Backend API client with 429 handling
+|           +-- ScanForm.tsx       Link input + examples
+|           +-- ScanProgress.tsx   Step list, timer, cold-start hint
+|           +-- report/            Verdict, claims, sources, signals
+|           +-- Method.tsx         How it works + limitations
 |
 +-- frontend/                  React Native mobile app (Expo)
     +-- app/                   Expo Router screens
@@ -204,6 +214,14 @@ DB_NAME=veritas
 ANTHROPIC_API_KEY=sk-ant-your-key-here
 JWT_SECRET=pick-a-long-random-string
 TAVILY_API_KEY=tvly-dev-...
+
+# Optional, payments (the webhook is disabled without its signing secret)
+STRIPE_API_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+
+# Optional, public demo limits
+TRUSTED_PROXY_HOPS=1    # reverse proxies in front of the app (Render = 1)
+DEMO_DAILY_TOTAL=60     # demo scans per day across all visitors
 ```
 
 Run:
@@ -211,12 +229,19 @@ Run:
 python -m uvicorn server:app --reload --host 0.0.0.0 --port 8000
 ```
 
+Unit tests that need no database or API keys:
+```bash
+python -m pytest tests/test_rate_limit.py tests/test_payments.py tests/test_auth_codes.py
+```
+
 ### Web Frontend
 
 ```bash
 cd web
 npm install
-npm run dev
+npm run dev      # http://localhost:5173
+npm test         # unit tests
+npm run build    # type-check + production build
 ```
 
 ### Mobile App

@@ -8,16 +8,15 @@ packages; this file stays small on purpose.
 import logging
 import os
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from starlette.middleware.cors import CORSMiddleware
 
 from database import client  # noqa: F401 — imported so the client connects at startup
-from rate_limit import limiter
+from rate_limit import limiter, rate_limit_exceeded_handler
 from routes import (
     account as account_routes,
     auth as auth_routes,
@@ -28,7 +27,6 @@ from routes import (
     referral as referral_routes,
     subscription as subscription_routes,
 )
-from fastapi import APIRouter
 
 logging.basicConfig(
     level=logging.INFO,
@@ -36,11 +34,19 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Veritas API", version="1.0.0")
+# The interactive docs list every route for anyone; keep them off in production.
+_docs = os.environ.get("ENABLE_API_DOCS", "").lower() in ("1", "true", "yes")
+app = FastAPI(
+    title="Veritas API",
+    version="1.0.0",
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
 
 # ---- Rate limiting ----
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 # ---- Exception handlers ----
@@ -52,7 +58,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     for e in errors:
         field = e.get("loc", [])[-1] if e.get("loc") else "field"
         msg = e.get("msg", "Invalid value")
-        if "email" in str(field).lower():
+        if msg.startswith("Value error, "):
+            # Our own validators already phrase their message for the user.
+            messages.append(msg[len("Value error, "):])
+        elif "email" in str(field).lower():
             messages.append("Please enter a valid email address")
         elif "password" in str(field).lower():
             messages.append(f"Invalid password: {msg}")
@@ -99,10 +108,14 @@ app.include_router(api_router)
 # Since we use bearer-token auth (no cookies), that's fine.
 _cors_env = os.environ.get("CORS_ALLOW_ORIGINS", "*").strip()
 _cors_origins = ["*"] if _cors_env == "*" else [o.strip() for o in _cors_env.split(",") if o.strip()]
+# Optional regex for origins that change per deploy, e.g. Vercel preview URLs:
+# CORS_ALLOW_ORIGIN_REGEX=https://project-veritas-[a-z0-9-]+-vystanleys-projects\.vercel\.app
+_cors_regex = os.environ.get("CORS_ALLOW_ORIGIN_REGEX", "").strip() or None
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
     allow_origins=_cors_origins,
+    allow_origin_regex=_cors_regex,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -113,8 +126,10 @@ app.add_middleware(
 @app.on_event("startup")
 async def startup_event():
     """Create DB indexes (idempotent — safe to run every boot)."""
-    from jobs import ensure_indexes
-    await ensure_indexes()
+    from database import ensure_indexes as ensure_app_indexes
+    from jobs import ensure_indexes as ensure_job_indexes
+    await ensure_job_indexes()
+    await ensure_app_indexes()
 
 
 @app.on_event("shutdown")

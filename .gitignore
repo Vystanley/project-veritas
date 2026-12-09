@@ -100,3 +100,7 @@ backend/__pycache__/
 **/__pycache__/
 *.bak
 *.mp4
+
+# tsc -b output for vite.config.ts
+web/vite.config.js
+web/vite.config.d.ts

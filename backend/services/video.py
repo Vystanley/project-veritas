@@ -17,6 +17,12 @@ from config import FFMPEG_PATH, FFPROBE_PATH, YT_DLP_PATH
 
 logger = logging.getLogger(__name__)
 
+# Every yt-dlp call gets these. The URL comes from the user: "--" stops it from
+# being read as an option (a "URL" like "--exec=..." would otherwise be one),
+# and turning off the generic extractor stops yt-dlp from fetching arbitrary
+# pages, so only the site-specific extractors for allowed hosts can run.
+YT_DLP_SAFE_ARGS = ("--use-extractors", "default,-generic", "--ignore-config")
+
 
 async def _run_subprocess(cmd: list, timeout: int = 120):
     """Run a subprocess off the event loop (works on Windows under uvicorn --reload).
@@ -78,7 +84,8 @@ async def download_video(video_url: str, temp_dir: str) -> Optional[str]:
             "--socket-timeout", "30",
             *extra_args,
             "-o", video_path,
-            video_url,
+            *YT_DLP_SAFE_ARGS,
+            "--", video_url,
         ]
         logger.info(f"yt-dlp strategy {i+1} running: {' '.join(cmd)}")
         try:
@@ -124,7 +131,8 @@ async def download_subtitles(video_url: str, temp_dir: str) -> Optional[str]:
         "--skip-download",
         "--no-playlist",
         "-o", sub_path,
-        video_url,
+        *YT_DLP_SAFE_ARGS,
+        "--", video_url,
     ]
     try:
         await _run_subprocess(cmd, timeout=60)
@@ -175,7 +183,8 @@ async def get_remote_video_duration(video_url: str) -> Optional[float]:
         "--skip-download",
         "--no-playlist",
         "--socket-timeout", "20",
-        video_url,
+        *YT_DLP_SAFE_ARGS,
+        "--", video_url,
     ]
     try:
         returncode, stdout, stderr = await _run_subprocess(cmd, timeout=30)

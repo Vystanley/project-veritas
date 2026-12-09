@@ -70,7 +70,7 @@ export default function AuthScreen() {
           {/* Logo */}
           <View style={s.logoSection}>
             <Text style={s.appName}>VERITAS</Text>
-            <Text style={s.tagline}>AI-Powered Video Fact Checker</Text>
+            <Text style={s.tagline}>Political news fact-check</Text>
           </View>
 
           {/* Form */}
@@ -196,7 +196,7 @@ const s = StyleSheet.create({
   appName: { fontSize: 36, fontFamily: fonts.semiBold, color: colors.text, letterSpacing: 8 },
   tagline: { fontSize: 14, fontFamily: fonts.regular, color: colors.textMuted, marginTop: 8 },
   formSection: { width: '100%' },
-  formTitle: { fontSize: 24, fontFamily: fonts.semiBold, color: colors.text, marginBottom: 6 },
+  formTitle: { fontSize: 24, fontFamily: fonts.display, color: colors.text, marginBottom: 6 },
   formSubtitle: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary, marginBottom: 28 },
   inputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, marginBottom: 14, paddingHorizontal: 16, height: 54 },
   inputIcon: { marginRight: 12 },

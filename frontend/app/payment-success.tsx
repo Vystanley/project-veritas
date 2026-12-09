@@ -88,6 +88,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   iconWrap: { marginBottom: 8 },
-  title: { fontSize: 22, fontFamily: fonts.semiBold, color: colors.text, marginTop: 16, textAlign: 'center' },
+  title: { fontSize: 22, fontFamily: fonts.display, color: colors.text, marginTop: 16, textAlign: 'center' },
   subtitle: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 8, textAlign: 'center', lineHeight: 22 },
 });

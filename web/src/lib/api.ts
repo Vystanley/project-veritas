@@ -1,0 +1,133 @@
+import type { JobStatus, SubmitResponse } from "../types";
+
+const BASE_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/+$/, "");
+
+if (!BASE_URL && import.meta.env.DEV) {
+  console.warn("VITE_BACKEND_URL is not set. Copy web/.env.example to web/.env.");
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === "AbortError";
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      ...init,
+      headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}) },
+    });
+  } catch (err) {
+    if (isAbort(err)) throw err;
+    throw new ApiError("Couldn't reach the Veritas server. Check your connection and try again.");
+  }
+
+  if (res.ok) return (await res.json()) as T;
+
+  const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+  const detail = typeof body?.detail === "string" ? body.detail : null;
+  if (res.status === 429) {
+    // The server says which limit was hit (per visitor or the shared daily total).
+    throw new ApiError(detail ?? "You've reached the demo limit for today. Please try again tomorrow.", 429);
+  }
+  throw new ApiError(detail ?? `The server answered with an error (${res.status}). Please try again.`, res.status);
+}
+
+/**
+ * The demo backend sleeps when idle and takes ~1 minute to boot. Pinging it
+ * as soon as the page loads means it is usually awake by the time someone
+ * has found a link to paste. Failures are irrelevant here.
+ */
+export async function pingServer(signal?: AbortSignal, timeoutMs = 90_000): Promise<boolean> {
+  if (!BASE_URL) return false;
+  // Combine the caller's signal with a timeout without AbortSignal.any,
+  // which older Safari versions lack.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  signal?.addEventListener("abort", () => ctrl.abort(), { once: true });
+  try {
+    const res = await fetch(`${BASE_URL}/api/health`, { signal: ctrl.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function submitDemoCheck(videoUrl: string, signal?: AbortSignal) {
+  return request<SubmitResponse>("/api/fact-check/demo", {
+    method: "POST",
+    body: JSON.stringify({ video_url: videoUrl }),
+    signal,
+  });
+}
+
+export function getDemoStatus(jobId: string, signal?: AbortSignal) {
+  return request<JobStatus>(`/api/fact-check/demo/${encodeURIComponent(jobId)}/status`, { signal });
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException("Aborted", "AbortError"));
+      },
+      { once: true },
+    );
+  });
+}
+
+interface PollOptions {
+  signal?: AbortSignal;
+  onUpdate?: (status: JobStatus) => void;
+  intervalMs?: number;
+  timeoutMs?: number;
+  /** Consecutive network failures tolerated before giving up. */
+  maxFailures?: number;
+}
+
+/** Submit a video and poll until the job finishes, fails, or times out. */
+export async function runDemoCheck(
+  videoUrl: string,
+  { signal, onUpdate, intervalMs = 2000, timeoutMs = 6 * 60_000, maxFailures = 6 }: PollOptions = {},
+): Promise<JobStatus> {
+  const { job_id } = await submitDemoCheck(videoUrl, signal);
+  const deadline = Date.now() + timeoutMs;
+  let failures = 0;
+
+  while (Date.now() < deadline) {
+    await sleep(intervalMs, signal);
+    try {
+      const status = await getDemoStatus(job_id, signal);
+      failures = 0;
+      onUpdate?.(status);
+      if (status.status === "completed" || status.status === "failed") return status;
+    } catch (err) {
+      if (isAbort(err)) throw err;
+      // 404/403 mean the job is gone; retrying will not bring it back.
+      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
+        throw new ApiError("This check expired on the server. Please run it again.", err.status);
+      }
+      failures += 1;
+      if (failures >= maxFailures) throw err;
+    }
+  }
+
+  throw new ApiError("The check took longer than 6 minutes and was stopped. Please try again.");
+}
+
+export { isAbort };

@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
   verdictIconWrap: { width: 60, height: 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   verdictTextWrap: { flex: 1 },
   verdictLabel: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginBottom: 2 },
-  verdictText: { fontSize: 24, fontFamily: fonts.semiBold },
+  verdictText: { fontSize: 26, fontFamily: fonts.display },
   scoreSection: { marginBottom: 16 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   scoreTitle: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },

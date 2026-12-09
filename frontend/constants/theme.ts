@@ -1,21 +1,26 @@
 // VERITAS Design System
-// Minimalist dark theme with muted teal accent
+// Charcoal dark theme with two opposing signals, blue and red, matching the
+// website (web/src/index.css).
 
 export const colors = {
-  bg: '#0F0F0F',
-  surface: '#1A1A1A',
-  surfaceLight: '#242424',
-  border: '#2A2A2A',
-  borderLight: '#333333',
+  bg: '#0D0E11',
+  surface: '#16171C',
+  surfaceLight: '#1E2027',
+  border: '#2C2E36',
+  borderLight: '#383B45',
 
-  accent: '#5BBFBA',
-  accentDark: '#4A9E9A',
-  accentMuted: 'rgba(91, 191, 186, 0.12)',
-  accentBorder: 'rgba(91, 191, 186, 0.25)',
+  accent: '#4674FF',
+  accentDark: '#3A5FD6',
+  accentMuted: 'rgba(70, 116, 255, 0.12)',
+  accentBorder: 'rgba(70, 116, 255, 0.3)',
 
-  text: '#F5F5F5',
-  textSecondary: '#999999',
-  textMuted: '#666666',
+  // The opposing bloc colour, used sparingly as a second highlight.
+  accent2: '#EC3038',
+  accent2Muted: 'rgba(236, 48, 56, 0.12)',
+
+  text: '#EAF0F3',
+  textSecondary: '#A0A8B2',
+  textMuted: '#6A707C',
 
   error: '#E74C3C',
   errorBg: 'rgba(231, 76, 60, 0.1)',
@@ -35,6 +40,8 @@ export const colors = {
 export const fonts = {
   regular: 'Inter-Regular',
   semiBold: 'Inter-SemiBold',
+  /** Wide display face for large headings, as on the website. */
+  display: 'Unbounded-Light',
 };
 
 export const spacing = {

@@ -2,17 +2,22 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pymongo.errors import DuplicateKeyError
 
 from auth import get_current_user
 from config import REFERRAL_BONUS_SCANS
 from database import db
 from models import ReferralApplyRequest
+from rate_limit import limiter
 from services.referral import ensure_referral_code
 from services.subscription import get_subscription
 
 router = APIRouter(prefix="/referral")
+
+# Sign-ups are cheap (email verification is mocked), so without a cap one
+# person could farm unlimited bonus scans from throwaway accounts.
+MAX_REFERRALS_PER_CODE = 10
 
 
 @router.get("/info")
@@ -27,13 +32,16 @@ async def referral_info(user=Depends(get_current_user)):
 
 
 @router.post("/apply")
-async def apply_referral(data: ReferralApplyRequest, user=Depends(get_current_user)):
+@limiter.limit("10/hour")
+async def apply_referral(request: Request, data: ReferralApplyRequest, user=Depends(get_current_user)):
     code = data.referral_code.strip().upper()
     ref = await db.referrals.find_one({"code": code}, {"_id": 0})
     if not ref:
         raise HTTPException(status_code=404, detail="Invalid referral code")
     if ref["user_id"] == user["id"]:
         raise HTTPException(status_code=400, detail="You cannot use your own referral code")
+    if len(ref.get("referred_users", [])) >= MAX_REFERRALS_PER_CODE:
+        raise HTTPException(status_code=400, detail="This referral code has reached its limit")
     if await db.referral_log.find_one({"referred_user_id": user["id"]}):
         raise HTTPException(status_code=400, detail="You have already used a referral code")
     # Claim the referral first. The unique index on referred_user_id (see

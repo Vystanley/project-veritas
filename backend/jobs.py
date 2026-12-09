@@ -117,6 +117,18 @@ async def get_job(job_id: str) -> Optional[FactCheckJob]:
         return None
 
 
+async def count_active_jobs(user_id: str) -> int:
+    """Jobs of this user that are queued or still running.
+
+    Only recent ones count: a job cut off by a restart stays "processing"
+    forever and must not block its user until the TTL removes it.
+    """
+    since = datetime.now(timezone.utc) - timedelta(minutes=15)
+    return await _jobs.count_documents(
+        {"user_id": user_id, "status": {"$in": ["pending", "processing"]}, "created_at": {"$gte": since}},
+    )
+
+
 async def cleanup_old_jobs() -> int:
     """Delete jobs older than JOB_TTL_HOURS. Returns the number of jobs deleted."""
     cutoff = datetime.now(timezone.utc) - timedelta(hours=JOB_TTL_HOURS)

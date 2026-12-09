@@ -500,7 +500,9 @@ async def process_fact_check_background(job: FactCheckJob):
     except Exception as e:
         logger.error(f"Background fact-check error: {e}", exc_info=True)
         job.status = "failed"
-        job.error = f"Analysis failed: {str(e)}"
+        # The exception text can hold internal details (paths, upstream API
+        # errors); it is in the log above, the user gets a plain message.
+        job.error = "Analysis failed. Please try again or use another link."
         await job.save()
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)

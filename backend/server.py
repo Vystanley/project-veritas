@@ -34,7 +34,15 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Veritas API", version="1.0.0")
+# The interactive docs list every route for anyone; keep them off in production.
+_docs = os.environ.get("ENABLE_API_DOCS", "").lower() in ("1", "true", "yes")
+app = FastAPI(
+    title="Veritas API",
+    version="1.0.0",
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
 
 # ---- Rate limiting ----
 app.state.limiter = limiter
@@ -50,7 +58,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     for e in errors:
         field = e.get("loc", [])[-1] if e.get("loc") else "field"
         msg = e.get("msg", "Invalid value")
-        if "email" in str(field).lower():
+        if msg.startswith("Value error, "):
+            # Our own validators already phrase their message for the user.
+            messages.append(msg[len("Value error, "):])
+        elif "email" in str(field).lower():
             messages.append("Please enter a valid email address")
         elif "password" in str(field).lower():
             messages.append(f"Invalid password: {msg}")

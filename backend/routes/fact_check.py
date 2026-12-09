@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from auth import get_current_user
 from config import MAX_VIDEO_SECONDS_AUTHED, MAX_VIDEO_SECONDS_DEMO
-from jobs import cleanup_old_jobs, create_job, get_job
+from jobs import cleanup_old_jobs, count_active_jobs, create_job, get_job
 from models import FactCheckRequest
 from rate_limit import client_ip, limiter
 from services.fact_check import process_fact_check_background
@@ -96,14 +96,21 @@ def _demo_user_id(request: Request) -> str:
 
 
 @router.post("")
+# Accounts are free to make, so the per-account quota alone doesn't bound cost.
+@limiter.limit("10/hour")
 async def fact_check(
     data: FactCheckRequest,
     background_tasks: BackgroundTasks,
+    request: Request,
     user=Depends(get_current_user),
 ):
     """Submit a fact-check job. Returns a job_id immediately; process runs in background."""
     logger.info(f"Fact-check requested for URL: {data.video_url}")
     await check_scan_limit(user["id"])
+    # A scan is only logged when it finishes, so without this a burst of
+    # parallel requests would all pass the quota check above.
+    if await count_active_jobs(user["id"]):
+        raise HTTPException(status_code=429, detail="A scan is already running. Wait for it to finish.")
     await _enforce_duration_limit(data.video_url, MAX_VIDEO_SECONDS_AUTHED)
 
     await cleanup_old_jobs()

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FactCheckResult } from "../../types";
 import { parseVerdict } from "../../lib/verdict";
 import { clampPercent, copyText, formatDuration } from "../../lib/format";
-import { reportToText } from "../../lib/report";
+import { citedSources, reportToText } from "../../lib/report";
 import { displayHost, type Platform } from "../../lib/url";
 import { VerdictMeter } from "./VerdictMeter";
 import { ClaimList } from "./ClaimList";
@@ -21,7 +21,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
   const verdict = parseVerdict(result.overall_verdict);
   const confidence = clampPercent(result.confidence_score);
   const claims = result.claims ?? [];
-  const sources = result.sources ?? [];
+  const sources = citedSources(result);
   const articleRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState(false);
@@ -69,9 +69,11 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
           <div className="mt-6 max-w-xs">
             <VerdictMeter verdict={verdict} />
           </div>
-          <p className="label mt-4">
-            Confidence <span className="tabular-nums text-ink">{confidence}%</span>
-          </p>
+          {verdict.kind !== "unknown" && (
+            <p className="label mt-4">
+              Model confidence <span className="tabular-nums text-ink">{confidence}%</span>
+            </p>
+          )}
         </div>
 
         <div className="md:border-l md:border-rule md:pl-12">
@@ -108,7 +110,7 @@ export function Report({ result, url, platform, seconds, onReset }: Props) {
 
           {sources.length > 0 && (
             <section aria-labelledby="sources-title">
-              <SectionHeading id="sources-title" title="Sources" count={sources.length} />
+              <SectionHeading id="sources-title" title="Cited sources" count={sources.length} />
               <SourceList sources={sources} />
             </section>
           )}

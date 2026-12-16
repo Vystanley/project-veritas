@@ -56,10 +56,11 @@ export function ScanProgress({ url, progress, message, startedAt, onCancel }: Pr
 
         <button
           type="button"
+          title="The current scan may still finish and count toward your daily limit."
           onClick={onCancel}
           className="mt-4 rounded-full border border-rule px-3 py-1 font-mono text-[11px] text-ink-3 transition-colors hover:border-ink/40 hover:text-ink"
         >
-          Stop
+          Stop waiting
         </button>
       </div>
     </section>

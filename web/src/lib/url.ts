@@ -33,6 +33,7 @@ export function checkVideoUrl(input: string): UrlCheck {
   // People often copy links without the scheme ("tiktok.com/@user/video/...").
   if (!/^[a-z][a-z\d+.-]*:\/\//i.test(raw)) raw = `https://${raw}`;
 
+  if (/[\s\\\x00-\x1f]/.test(raw)) return { ok: false, error: "Copy the link without spaces or extra text." };
   let parsed: URL;
   try {
     parsed = new URL(raw);
@@ -42,6 +43,10 @@ export function checkVideoUrl(input: string): UrlCheck {
 
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     return { ok: false, error: "Only web links (https://…) are supported." };
+  }
+
+  if (parsed.username || parsed.password || !["", "80", "443"].includes(parsed.port) || parsed.href.length > 2048) {
+    return { ok: false, error: "Use a public video link without credentials, custom ports or long tracking parameters." };
   }
 
   const platform = detectPlatform(parsed.hostname);
@@ -61,5 +66,15 @@ export function displayHost(url: string): string {
     return new URL(url).hostname.replace(/^www\./, "");
   } catch {
     return url;
+  }
+}
+
+export function isSourceUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !/^https?:\/\//i.test(value) || /[\s\\\x00-\x1f]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
   }
 }

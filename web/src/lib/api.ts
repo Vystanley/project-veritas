@@ -53,8 +53,11 @@ export async function pingServer(signal?: AbortSignal, timeoutMs = 90_000): Prom
   // Combine the caller's signal with a timeout without AbortSignal.any,
   // which older Safari versions lack.
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  signal?.addEventListener("abort", () => ctrl.abort(), { once: true });
+
+  const abort = () => ctrl.abort();
+  if (signal?.aborted) return false;
+  const timer = setTimeout(abort, timeoutMs);
+  signal?.addEventListener("abort", abort, { once: true });
   try {
     const res = await fetch(`${BASE_URL}/api/health`, { signal: ctrl.signal });
     return res.ok;
@@ -62,6 +65,7 @@ export async function pingServer(signal?: AbortSignal, timeoutMs = 90_000): Prom
     return false;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
   }
 }
 
@@ -79,15 +83,16 @@ export function getDemoStatus(jobId: string, signal?: AbortSignal) {
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(new DOMException("Aborted", "AbortError"));
-      },
-      { once: true },
-    );
+    const abort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, ms);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
   });
 }
 
@@ -101,18 +106,39 @@ interface PollOptions {
 }
 
 /** Submit a video and poll until the job finishes, fails, or times out. */
-export async function runDemoCheck(
+export async function runDemoCheck(videoUrl: string, options: PollOptions = {}): Promise<JobStatus> {
+  const { signal, timeoutMs = 6 * 60_000 } = options;
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  const ctrl = new AbortController();
+  const abort = () => ctrl.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, timeoutMs);
+  try {
+    return await pollCheck(videoUrl, { ...options, signal: ctrl.signal });
+  } catch (error) {
+    if (ctrl.signal.aborted && !signal?.aborted) {
+      throw new ApiError("Timed out waiting for Veritas. The scan may still finish on the server.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+
+async function pollCheck(
   videoUrl: string,
-  { signal, onUpdate, intervalMs = 2000, timeoutMs = 6 * 60_000, maxFailures = 6 }: PollOptions = {},
+  { signal, onUpdate, intervalMs = 2000, maxFailures = 6 }: PollOptions = {},
 ): Promise<JobStatus> {
   const { job_id } = await submitDemoCheck(videoUrl, signal);
-  const deadline = Date.now() + timeoutMs;
+  if (typeof job_id !== "string" || !job_id.trim()) throw new ApiError("No scan ID returned by Veritas.");
   let failures = 0;
 
-  while (Date.now() < deadline) {
+  while (true) {
     await sleep(intervalMs, signal);
     try {
       const status = await getDemoStatus(job_id, signal);
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       failures = 0;
       onUpdate?.(status);
       if (status.status === "completed" || status.status === "failed") return status;
@@ -122,12 +148,11 @@ export async function runDemoCheck(
       if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
         throw new ApiError("This check expired on the server. Please run it again.", err.status);
       }
+      if (err instanceof ApiError && err.status && err.status >= 400 && err.status < 500) throw err;
       failures += 1;
       if (failures >= maxFailures) throw err;
     }
   }
-
-  throw new ApiError("The check took longer than 6 minutes and was stopped. Please try again.");
 }
 
 export { isAbort };

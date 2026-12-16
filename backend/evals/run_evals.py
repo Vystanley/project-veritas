@@ -1,34 +1,5 @@
 #!/usr/bin/env python3
-"""Eval harness for Veritas fact-check accuracy.
-
-Submits every video in `dataset.json` to the public demo endpoint, waits for
-each job to finish, and scores the result against the human-curated ground
-truth. Produces a JSON report + a CSV row-level detail file.
-
-Two metrics:
-  1. Verdict accuracy   — does the overall_verdict match the expected one?
-     Partial credit for adjacent labels (true <-> mostly true counts as 0.5).
-  2. Source quality     — does the result cite at least one domain from the
-     expected_source_domains list? Binary 0 or 1 per item.
-
-Usage:
-  # Run against production Render backend (default):
-  python run_evals.py
-
-  # Run against a local backend:
-  python run_evals.py --base-url http://localhost:8000
-
-  # Limit to a single item for quick debugging:
-  python run_evals.py --only control-moon-landing
-
-Notes:
-  - This hits the PUBLIC /api/fact-check/demo endpoint, which is rate-limited
-    to 3 per day per IP. If you need to run the full 15-item eval, do it from
-    a machine on a different IP each day or temporarily loosen the limit on
-    the backend.
-  - Demo endpoint caps videos at 5 minutes.
-  - Any item with video_url == "TODO" is skipped and counted as 'unfilled'.
-"""
+"""Validate the dataset offline. Scans require --live and an explicit item ID."""
 
 import argparse
 import csv
@@ -40,9 +11,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-import requests
 
 HERE = Path(__file__).parent
+if __package__ and "." in __package__:
+    from ..services.evidence import canonical_verdict, source_host
+else:
+    sys.path.insert(0, str(HERE.parent))
+    from services.evidence import canonical_verdict, source_host
+
 DATASET_PATH = HERE / "dataset.json"
 REPORT_JSON = HERE / "report.json"
 REPORT_CSV = HERE / "report.csv"
@@ -61,17 +37,8 @@ VERDICT_ORDER = [
 ]
 
 def normalize_verdict(v: Optional[str]) -> str:
-    if not v:
-        return "unverified"
-    s = v.lower().strip()
-    if "inconclusive" in s or "unverif" in s or "not a factual" in s:
-        return "unverified"
-    if "mostly true" in s: return "mostly true"
-    if "mostly false" in s: return "mostly false"
-    if "partially" in s or "partial" in s or "mixed" in s: return "partially true"
-    if s == "true" or s.startswith("true"): return "true"
-    if s == "false" or s.startswith("false"): return "false"
-    return "unverified"
+    label = canonical_verdict(v)
+    return "unverified" if label == "Unable to Determine" else label.lower()
 
 
 def verdict_score(predicted: str, expected: str) -> float:
@@ -87,15 +54,19 @@ def verdict_score(predicted: str, expected: str) -> float:
         return 0.0
 
 
-def source_quality_score(sources: list, expected_domains: list) -> int:
-    """1 if any cited source URL contains an expected domain, 0 otherwise.
-
-    If `expected_domains` is empty (e.g. for opinion claims), we give credit
-    automatically — we're not testing source quality on non-factual items."""
+def source_quality_score(sources: list, expected_domains: list) -> Optional[int]:
+    """Domain agreement, not a judgment about whether a page supports a claim."""
     if not expected_domains:
-        return 1
-    urls = " ".join((s.get("url") or "") for s in (sources or [])).lower()
-    return int(any(dom.lower() in urls for dom in expected_domains))
+        return None
+    domains = {d.strip(". ").lower() for d in expected_domains if d.strip(". ")}
+    hosts = [source_host(s.get("url")) for s in sources if isinstance(s, dict)]
+    return int(any(host == d or host.endswith("." + d) for host in hosts for d in domains))
+
+
+def ready(item: dict) -> bool:
+    return bool(source_host(item.get("video_url")) and
+                item.get("claim", "").strip() not in ("", "TODO") and
+                item.get("expected_verdict") in VERDICT_ORDER)
 
 
 # --- Runner ------------------------------------------------------------------
@@ -107,7 +78,7 @@ class ItemResult:
     expected_verdict: str = ""
     predicted_verdict: str = ""
     verdict_score: float = 0.0
-    source_score: int = 0
+    source_score: Optional[int] = None
     error: str = ""
     raw_confidence: Optional[int] = None
     job_id: str = ""
@@ -117,9 +88,11 @@ class ItemResult:
 
 def run_one(base_url: str, item: dict) -> ItemResult:
     iid = item["id"]
-    if item.get("video_url") in (None, "", "TODO"):
+    if not ready(item):
         return ItemResult(id=iid, status="skipped_unfilled",
                           expected_verdict=item.get("expected_verdict", ""))
+
+    import requests  # offline commands only need the standard library
 
     started = time.time()
     try:
@@ -128,18 +101,21 @@ def run_one(base_url: str, item: dict) -> ItemResult:
         r = requests.post(
             f"{base_url}/api/fact-check/demo",
             json={"video_url": item["video_url"]},
-            timeout=120,
+            timeout=120, allow_redirects=False,
         )
     except requests.RequestException as e:
         return ItemResult(id=iid, status="submit_failed", error=f"network: {e}")
 
-    if r.status_code != 202:
+    if r.status_code not in (200, 202):
         return ItemResult(
             id=iid, status="submit_failed",
             error=f"HTTP {r.status_code}: {r.text[:300]}",
         )
 
-    job_id = r.json().get("job_id", "")
+    try:
+        job_id = r.json().get("job_id", "")
+    except (ValueError, AttributeError):
+        return ItemResult(id=iid, status="submit_failed", error="Invalid submission response")
     if not job_id:
         return ItemResult(id=iid, status="submit_failed", error="no job_id in response")
 
@@ -153,12 +129,22 @@ def run_one(base_url: str, item: dict) -> ItemResult:
             )
         except requests.RequestException:
             continue
+        if 400 <= s.status_code < 500:
+            return ItemResult(id=iid, status="backend_failed", job_id=job_id,
+                              error=f"HTTP {s.status_code}")
         if s.status_code != 200:
             continue
-        data = s.json()
+        try:
+            data = s.json()
+        except ValueError:
+            continue
+        if not isinstance(data, dict):
+            continue
         status = data.get("status")
         if status == "completed":
-            result = data.get("result") or {}
+            result = data.get("result")
+            if not isinstance(result, dict) or not result.get("overall_verdict"):
+                return ItemResult(id=iid, status="backend_failed", error="Missing verdict")
             exp = item.get("expected_verdict", "")
             pred = result.get("overall_verdict", "")
             v_score = verdict_score(pred, exp)
@@ -185,11 +171,38 @@ def run_one(base_url: str, item: dict) -> ItemResult:
                       elapsed_s=round(time.time() - started, 1))
 
 
+def summarize(results: list[ItemResult]) -> dict:
+    scored = [r for r in results if r.status == "scored"]
+    applicable = [r.source_score for r in scored if r.source_score is not None]
+    return {
+        "total_items": len(results),
+        "scored": len(scored),
+        "skipped_unfilled": sum(1 for r in results if r.status == "skipped_unfilled"),
+        "submit_failed": sum(1 for r in results if r.status == "submit_failed"),
+        "backend_failed": sum(1 for r in results if r.status == "backend_failed"),
+        "timeout": sum(1 for r in results if r.status == "timeout"),
+        "exact_match_rate": (
+            round(sum(r.verdict_score == 1 for r in scored) / len(scored), 3) if scored else None
+        ),
+        "avg_verdict_accuracy": (
+            round(sum(r.verdict_score for r in scored) / len(scored), 3)
+            if scored else None
+        ),
+        "source_domain_cases": len(applicable),
+        "source_quality_rate": round(sum(applicable) / len(applicable), 3) if applicable else None,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default=os.environ.get("VERITAS_BASE_URL", DEFAULT_BASE))
     ap.add_argument("--only", help="Run only the item with this id")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--replay", type=Path, help="Rescore an existing report JSON offline")
+    mode.add_argument("--live", action="store_true", help="Submit one real scan (uses quota)")
     args = ap.parse_args()
+    if args.live and not args.only:
+        ap.error("--live requires --only ID to prevent accidental batch spending")
 
     with open(DATASET_PATH, "r", encoding="utf-8") as f:
         dataset = json.load(f)
@@ -201,6 +214,43 @@ def main() -> int:
             print(f"No item with id '{args.only}'", file=sys.stderr)
             return 2
 
+    usable = [i for i in items if ready(i)]
+    print(f"Dataset coverage: {len(usable)}/{len(items)} ready")
+    if args.replay:
+        try:
+            rows = json.loads(args.replay.read_text(encoding="utf-8"))["items"]
+            if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+                raise ValueError("Invalid report items")
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            ap.error(f"Cannot read saved report: {exc}")
+        labels = {item["id"]: item for item in usable}
+        results = []
+        for row in rows:
+            item = labels.get(row.get("id"))
+            pred = row.get("predicted_verdict")
+            urls = row.get("sources_cited") or []
+            if not item or row.get("status") != "scored" or not isinstance(pred, str) or not pred.strip():
+                continue
+            if not isinstance(urls, list):
+                ap.error("Invalid sources_cited list")
+            results.append(ItemResult(
+                id=item["id"], status="scored", expected_verdict=item["expected_verdict"],
+                predicted_verdict=pred, verdict_score=verdict_score(pred, item["expected_verdict"]),
+                source_score=source_quality_score([{"url": url} for url in urls],
+                                                  item.get("expected_source_domains", [])),
+            ))
+        if not results:
+            ap.error("No saved predictions for the selected, completed dataset cases")
+        print("Offline replay of saved predictions. No new scans or file changes.")
+        print(json.dumps(summarize(results), indent=2))
+        return 0
+    if not args.live:
+        for i in items:
+            print(i["id"], "ready" if ready(i) else "incomplete")
+        print("Offline only. No requests sent or reports overwritten.")
+        return 0
+    if len(usable) != 1 or len(items) != 1:
+        ap.error("Choose one unique, completed case")
     results: list[ItemResult] = []
     for i, item in enumerate(items, 1):
         print(f"[{i}/{len(items)}] {item['id']}...", flush=True)
@@ -209,25 +259,7 @@ def main() -> int:
         print(f"    -> {res.status} "
               f"(verdict={res.verdict_score}, source={res.source_score})")
 
-    # --- Aggregate ------------------------------------------------------------
-    scored = [r for r in results if r.status == "scored"]
-    summary = {
-        "total_items": len(results),
-        "scored": len(scored),
-        "skipped_unfilled": sum(1 for r in results if r.status == "skipped_unfilled"),
-        "submit_failed": sum(1 for r in results if r.status == "submit_failed"),
-        "backend_failed": sum(1 for r in results if r.status == "backend_failed"),
-        "timeout": sum(1 for r in results if r.status == "timeout"),
-        "avg_verdict_accuracy": (
-            round(sum(r.verdict_score for r in scored) / len(scored), 3)
-            if scored else None
-        ),
-        "source_quality_rate": (
-            round(sum(r.source_score for r in scored) / len(scored), 3)
-            if scored else None
-        ),
-    }
-
+    summary = summarize(results)
     report = {
         "base_url": args.base_url,
         "summary": summary,
@@ -242,14 +274,14 @@ def main() -> int:
                     "elapsed_s", "error"])
         for r in results:
             w.writerow([r.id, r.status, r.expected_verdict, r.predicted_verdict,
-                        r.verdict_score, r.source_score, r.raw_confidence or "",
+                        r.verdict_score, r.source_score, r.raw_confidence if r.raw_confidence is not None else "",
                         r.elapsed_s, r.error])
 
     print("\n--- Summary ---")
     for k, v in summary.items():
         print(f"  {k}: {v}")
     print(f"\nWrote {REPORT_JSON} and {REPORT_CSV}")
-    return 0
+    return 0 if summary["scored"] else 1
 
 
 if __name__ == "__main__":

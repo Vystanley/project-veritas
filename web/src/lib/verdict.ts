@@ -24,16 +24,16 @@ const VERDICTS: Record<VerdictKind, Verdict> = {
  * "Unable to Determine", "Misleading" ...). Map them onto a fixed scale.
  */
 export function parseVerdict(raw: string | null | undefined): Verdict {
-  const v = (raw ?? "").trim().toLowerCase();
-  if (!v) return VERDICTS.unknown;
-  if (v.startsWith("mostly true")) return VERDICTS["mostly-true"];
-  if (v.startsWith("mostly false")) return VERDICTS["mostly-false"];
-  if (v.includes("partial") || v.includes("mixed") || v.includes("misleading") || v.includes("half")) {
-    return VERDICTS.mixed;
+  const key = typeof raw === "string" ? raw.toLowerCase().replace(/[-\s]+/g, " ").trim() : "";
+  switch (key) {
+    case "true": case "accurate": case "correct": return VERDICTS.true;
+    case "mostly true": return VERDICTS["mostly-true"];
+    case "partially true": case "partly true": case "partially false": case "partly false":
+    case "mixed": case "misleading": case "half true": case "half": return VERDICTS.mixed;
+    case "mostly false": return VERDICTS["mostly-false"];
+    case "false": case "inaccurate": case "incorrect": case "fabricated": return VERDICTS.false;
+    default: return VERDICTS.unknown;
   }
-  if (v === "true" || v === "accurate" || v === "correct") return VERDICTS.true;
-  if (v === "false" || v === "inaccurate" || v === "incorrect" || v === "fabricated") return VERDICTS.false;
-  return VERDICTS.unknown;
 }
 
 /** Ordered scale, used to draw the verdict meter. */

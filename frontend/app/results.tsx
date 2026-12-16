@@ -61,20 +61,20 @@ interface FactCheckData {
 }
 
 function getVerdictColor(verdict: string): string {
-  const v = verdict.toLowerCase();
+  const v = verdict.trim().toLowerCase();
   if (v === 'false') return '#E74C3C';
   if (v.includes('mostly false')) return '#E67E22';
-  if (v.includes('partially')) return '#F59E0B';
+  if (['partially true', 'partly true', 'misleading', 'mixed', 'half-true'].includes(v)) return '#F59E0B';
   if (v.includes('mostly true')) return '#8BC34A';
   if (v === 'true') return '#4CAF50';
   return colors.textSecondary;
 }
 
 function getVerdictIcon(verdict: string): string {
-  const v = verdict.toLowerCase();
+  const v = verdict.trim().toLowerCase();
   if (v === 'false') return 'close-circle';
   if (v.includes('mostly false')) return 'close-circle-outline';
-  if (v.includes('partially')) return 'alert-circle';
+  if (['partially true', 'partly true', 'misleading', 'mixed', 'half-true'].includes(v)) return 'alert-circle';
   if (v.includes('mostly true')) return 'checkmark-circle-outline';
   if (v === 'true') return 'checkmark-circle';
   return 'help-circle';
@@ -183,8 +183,10 @@ export default function ResultsScreen() {
       const shareText = `🔍 I fact-checked this video with Veritas:\n\n` +
         `📹 ${videoUrl}\n\n` +
         `Verdict: ${verdict}\n` +
-        `Confidence: ${confidence}%\n\n` +
+        (verdict === 'Unable to Determine' ? '' : `Model confidence: ${confidence}%\n\n`) +
         `${summary}\n\n` +
+        (result!.sources || []).filter(s => result!.claims.some(c => c.sources?.includes(s.url)))
+          .map(s => `${s.url}\n`).join('') +
         `Download Veritas to fact-check videos yourself!`;
 
       await Share.share({
@@ -233,7 +235,7 @@ export default function ResultsScreen() {
           </View>
 
           {/* Confidence Score */}
-          <View style={styles.scoreSection}>
+          {result.overall_verdict !== 'Unable to Determine' && <View style={styles.scoreSection}>
             <View style={styles.scoreRow}>
               <Text style={styles.scoreTitle}>AI Confidence</Text>
               <Text style={[styles.scoreValue, { color: scoreColor }]}>{result.confidence_score}%</Text>
@@ -241,7 +243,7 @@ export default function ResultsScreen() {
             <View style={styles.scoreBarBg}>
               <View style={[styles.scoreBarFill, { width: `${result.confidence_score}%`, backgroundColor: scoreColor }]} />
             </View>
-          </View>
+          </View>}
 
           {/* Summary */}
           <TextWithLinks text={result.summary} style={styles.summary} />

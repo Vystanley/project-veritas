@@ -1,5 +1,5 @@
 import type { DeepfakeData, ReverseImageData } from "../../types";
-import { displayHost } from "../../lib/url";
+import { displayHost, isSourceUrl } from "../../lib/url";
 
 interface Props {
   deepfake?: DeepfakeData | null;
@@ -58,7 +58,7 @@ function ManipulationSignal({ data }: { data?: DeepfakeData | null }) {
 }
 
 function FootageSignal({ data }: { data?: ReverseImageData | null }) {
-  const matches = data?.matches ?? [];
+  const matches = (data?.matches ?? []).filter(match => isSourceUrl(match.url));
 
   return (
     <section className="px-5 py-4">

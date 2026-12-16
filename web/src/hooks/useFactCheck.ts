@@ -61,13 +61,13 @@ export function useFactCheck() {
   useEffect(() => () => controller.current?.abort(), []);
 
   const start = useCallback(async (input: string) => {
+    if (controller.current) return; // Double clicks must not create another paid job.
     const check = checkVideoUrl(input);
     if (!check.ok) {
       dispatch({ type: "invalid", error: check.error });
       return;
     }
 
-    controller.current?.abort();
     const ctrl = new AbortController();
     controller.current = ctrl;
     dispatch({ type: "start", url: check.url, platform: check.platform, at: Date.now() });
@@ -75,15 +75,16 @@ export function useFactCheck() {
     try {
       const final = await runDemoCheck(check.url, {
         signal: ctrl.signal,
-        onUpdate: (s) => dispatch({ type: "progress", progress: clampPercent(s.progress), message: s.progress_message }),
+        onUpdate: (s) => !ctrl.signal.aborted && dispatch({ type: "progress", progress: clampPercent(s.progress), message: s.progress_message }),
       });
+      if (ctrl.signal.aborted) return;
       if (final.status === "completed" && final.result) {
         dispatch({ type: "done", result: final.result, at: Date.now() });
       } else {
         dispatch({ type: "fail", error: final.error || "The analysis failed. Please try again in a minute." });
       }
     } catch (err) {
-      if (isAbort(err)) return;
+      if (ctrl.signal.aborted || isAbort(err)) return;
       dispatch({
         type: "fail",
         error: err instanceof ApiError ? err.message : "Something unexpected went wrong. Please try again.",

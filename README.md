@@ -59,7 +59,7 @@ Veritas is my attempt to fill that gap. It's not perfect (no AI fact-checker is)
 | **Mobile app** | React Native + Expo, EAS Build for Android APK |
 | **Hosting** | Render (backend, free tier), Vercel (web, free tier), MongoDB Atlas (free M0) |
 
-Total monthly cost: **$0**. The entire stack runs on free tiers.
+Hosting uses free tiers. Live scans can consume metered API credits. The local regression tests require no paid calls.
 
 ---
 
@@ -126,7 +126,7 @@ Project Veritas/
 |   |   +-- reverse_image_search.py  imgbb + Google Lens
 |   |   +-- subscription.py       Rate limiting + scan history
 |   +-- evals/                 Evaluation harness (dataset + scoring)
-|       +-- dataset.json         15 test cases with expected verdicts
+|       +-- dataset.json         15 video slots, including unfinished templates
 |       +-- run_evals.py         Verdict accuracy + source quality scoring
 |
 +-- web/                       React web frontend (Vercel)
@@ -160,12 +160,9 @@ Project Veritas/
 
 ## Evaluation
 
-The project includes an evaluation harness (`backend/evals/`) with 15 test cases covering true claims, false claims, partially true content, and control cases. Each test case has an expected verdict and is scored on two things:
+The [evaluation guide](backend/evals/README.md) explains how to check dataset coverage and rescore saved predictions without API calls. Only one of the 15 video slots has a URL at present. The historical report is a single example, insufficient to estimate current accuracy.
 
-- **Verdict accuracy** - 1.0 for exact match, 0.5 for adjacent verdict (e.g., "Mostly False" when expected "False"), 0.0 otherwise.
-- **Source quality** - Binary: 1 if at least one real source was cited, 0 if not.
-
-This lets me measure whether code changes improve or hurt fact-checking quality.
+The backend accepts citations only from retrieved sources and returns an unclear verdict when a claim lacks a matching citation. A matching URL does not establish that the source supports the claim. The tests cover label consistency, citation handling and request limits using local examples and mocks.
 
 ---
 

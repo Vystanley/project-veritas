@@ -186,7 +186,12 @@ async def multi_provider_search(queries: List[str]) -> List[dict]:
     Results from different providers are interleaved round-robin so no single provider dominates.
     """
     tasks = []
+    seen_queries = set()
     for q in queries[:5]:
+        key = " ".join(q.casefold().split())
+        if not key or key in seen_queries:
+            continue
+        seen_queries.add(key)
         tasks.append(_ddg_search(q))
         tasks.append(_wikipedia_search(q))
         if BRAVE_SEARCH_API_KEY:

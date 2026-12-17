@@ -13,10 +13,11 @@ from typing import List, Optional
 import anthropic
 
 from config import ANTHROPIC_API_KEY
+from services.budget import OutOfCredits, complete
 
 logger = logging.getLogger(__name__)
 
-_client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY)
+_client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY, max_retries=0)
 
 
 async def check_content_safety(frames: List[str]) -> Optional[str]:
@@ -60,7 +61,8 @@ async def check_content_safety(frames: List[str]) -> Optional[str]:
             ),
         })
 
-        response = await _client.messages.create(
+        response = await complete(
+            _client, "moderation",
             model="claude-haiku-4-5",
             max_tokens=100,
             system="You are a content safety classifier for a fact-checking app. Respond with JSON only. Be very permissive. Only block actual pornography, CSAM, or extreme torture/gore content. News footage, military content, protests, fights, and people in any normal clothing are always safe.",
@@ -81,6 +83,8 @@ async def check_content_safety(frames: List[str]) -> Optional[str]:
 
         return None
 
+    except OutOfCredits:
+        raise
     except Exception as e:
         logger.warning(f"Content moderation check failed: {e}")
         # If moderation fails, let the scan proceed — don't block users

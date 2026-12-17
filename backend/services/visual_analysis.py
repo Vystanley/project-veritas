@@ -13,12 +13,13 @@ from typing import List, Optional, Tuple
 import anthropic
 
 from config import ANTHROPIC_API_KEY
+from services.budget import OutOfCredits, complete
 from models import DeepfakeResult
 
 logger = logging.getLogger(__name__)
 
 # Reuse a single async client across calls (connection pooling).
-_client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY)
+_client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY, max_retries=0)
 
 
 async def analyze_visual_and_deepfake(
@@ -30,7 +31,7 @@ async def analyze_visual_and_deepfake(
     (None, default_deepfake_result) so the pipeline can continue.
     """
     default_deepfake = DeepfakeResult(
-        is_deepfake=False, confidence=0, risk_level="low",
+        is_deepfake=False, confidence=0, risk_level="unknown",
         analysis="Visual analysis could not be completed.", indicators=[],
     )
     if not frames:
@@ -67,7 +68,7 @@ Describe everything factually relevant shown in the frames. Focus on things that
 Cover: on-screen text (captions, overlays, headlines — transcribe exactly), visual claims (graphs,
 stats, quoted figures), people (identify public figures if recognizable), location/setting, actions/events,
 and context clues (timestamps, logos, platform indicators).
-Rules: be precise and neutral, don't editorialize, keep to 150-250 words, plain text.
+Rules: be precise and neutral, don't editorialize, keep to 100-160 words, plain text.
 
 TASK 2 — DEEPFAKE CHECK:
 Analyze the same frames for signs of AI-generated or manipulated content.
@@ -87,9 +88,10 @@ RESPOND WITH VALID JSON ONLY:
     }
 }"""
 
-        response = await _client.messages.create(
+        response = await complete(
+            _client, "vision",
             model="claude-sonnet-4-6",
-            max_tokens=1024,
+            max_tokens=768,
             system=system_msg,
             messages=[{"role": "user", "content": content}],
         )
@@ -121,6 +123,8 @@ RESPOND WITH VALID JSON ONLY:
         logger.info(f"Combined visual+deepfake analysis: {len(visual_desc or '')} chars description, risk={deepfake_result.risk_level}")
         return visual_desc, deepfake_result
 
+    except OutOfCredits:
+        raise
     except Exception as e:
         logger.warning(f"Combined visual+deepfake analysis failed: {e}")
         return None, default_deepfake

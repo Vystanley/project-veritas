@@ -11,6 +11,9 @@ afterEach(() => {
 });
 
 describe("web and Python verdict parity", () => {
+  it("explains an abstention", () => {
+    expect(parseVerdict("Unable to Determine").label).toBe("Insufficient evidence");
+  });
   for (const [raw, kind] of cases) {
     it(String(raw) + " becomes " + kind, () => expect(parseVerdict(raw).kind).toBe(kind));
   }

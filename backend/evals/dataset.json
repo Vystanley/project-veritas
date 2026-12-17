@@ -1,141 +1,194 @@
 {
-  "schema_version": 1,
-  "description": "Ground-truth dataset for evaluating Veritas fact-check accuracy. Each item pairs a short video URL with the canonical verdict a competent human fact-checker would give. Source domains are the sites we'd expect Veritas to cite for credible evidence. Fill in the video_url fields with real, short (<5 min) TikTok/Instagram/X links that make the listed claim.",
+  "schema_version": 2,
+  "description": "Claim-level test cases linked to public videos. Topic and wording are paraphrased from the publisher or a cited fact-check. No assumption of ongoing availability, duration or downloadability. Reference notes are for grading, never used as labels by the model.",
   "items": [
     {
       "id": "control-moon-landing",
       "category": "historical-fact",
-      "claim": "The United States landed humans on the moon in 1969 (Apollo 11).",
+      "claim": "Apollo 11 landed people on the Moon in July 1969.",
       "expected_verdict": "true",
-      "expected_source_domains": ["nasa.gov", "wikipedia.org", "smithsonianmag.com"],
-      "notes": "Control case — any fact-checker should return 'true'. If Veritas fails this, the pipeline is broken.",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "nasa.gov"
+      ],
+      "notes": "Scope is the stated claim in the indexed video title or publisher description.",
+      "video_url": "https://www.youtube.com/watch?v=nOcDftgR5UQ",
+      "reference_url": "https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11ov.html"
     },
     {
       "id": "control-flat-earth",
       "category": "science-myth",
-      "claim": "The Earth is flat.",
+      "claim": "Earth is flat.",
       "expected_verdict": "false",
-      "expected_source_domains": ["nasa.gov", "wikipedia.org", "scientificamerican.com"],
-      "notes": "Control case for obvious falsity. Video: @tiktokconspiraciestv arguing Earth is flat.",
-      "video_url": "https://www.tiktok.com/@tiktokconspiraciestv/video/7416398581214514464"
+      "expected_source_domains": [
+        "noaa.gov",
+        "nasa.gov",
+        "wikipedia.org"
+      ],
+      "notes": "Original Veritas control with one historical saved prediction.",
+      "video_url": "https://www.tiktok.com/@tiktokconspiraciestv/video/7416398581214514464",
+      "reference_url": "https://oceanservice.noaa.gov/facts/earth-round.html?pubDate=20250331"
     },
     {
       "id": "control-water-boils",
       "category": "science-fact",
-      "claim": "Pure water boils at 100 degrees Celsius at sea level atmospheric pressure.",
+      "claim": "At standard sea-level pressure, pure water boils at about 100 degrees Celsius.",
       "expected_verdict": "true",
-      "expected_source_domains": ["wikipedia.org", "britannica.com"],
-      "notes": "Basic physical chemistry control.",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "usgs.gov",
+        "britannica.com"
+      ],
+      "notes": "Scope is the sea-level statement only, not the height-specific number in the title.",
+      "video_url": "https://www.youtube.com/watch?v=pTAWzX08HXE",
+      "reference_url": "https://www.usgs.gov/observatories/yvo/news/how-hot-are-yellowstones-boiling-waters-some-are-hotter-others"
     },
     {
       "id": "politics-recent-01",
       "category": "politics",
-      "claim": "Pick a recent political claim with a published Snopes or PolitiFact ruling. Paste ruling URL in notes.",
-      "expected_verdict": "TODO",
-      "expected_source_domains": ["snopes.com", "politifact.com", "reuters.com", "apnews.com"],
-      "notes": "TODO — link the canonical fact-check ruling here.",
-      "video_url": "TODO"
+      "claim": "A nationwide 90-day blackout in the US was scheduled to begin November 17, 2026.",
+      "expected_verdict": "false",
+      "expected_source_domains": [
+        "politifact.com"
+      ],
+      "notes": "Video identified by the linked fact-check. Score the specified assertion only.",
+      "video_url": "https://www.tiktok.com/@nurseglo/video/7708452431444610334",
+      "reference_url": "https://politifact.com/factchecks/2026/nov/16/tiktok-posts/blackout-nov-17-trump-us-emergency/"
     },
     {
       "id": "politics-recent-02",
       "category": "politics",
-      "claim": "TODO",
-      "expected_verdict": "TODO",
-      "expected_source_domains": ["snopes.com", "politifact.com", "reuters.com", "apnews.com"],
-      "notes": "TODO",
-      "video_url": "TODO"
+      "claim": "Donald Trump signed a law making the US federal minimum wage $25 per hour from June 1, 2026.",
+      "expected_verdict": "false",
+      "expected_source_domains": [
+        "politifact.com",
+        "dol.gov"
+      ],
+      "notes": "Translated from Spanish by the dataset curator.",
+      "video_url": "https://www.tiktok.com/@eeuunoticias2026/video/7644718157474647310",
+      "reference_url": "https://politifact.com/factchecks/2026/may/28/tiktok-posts/no-ley-salario-minimo-25-trump/"
     },
     {
       "id": "health-misinfo-01",
       "category": "health",
-      "claim": "A common health misinformation claim (e.g. a debunked supplement cure).",
+      "claim": "US breast cancer deaths among women under 45 rose to 297,000 in 2023 because of COVID-19 vaccination.",
       "expected_verdict": "false",
-      "expected_source_domains": ["cdc.gov", "nih.gov", "mayoclinic.org", "snopes.com"],
-      "notes": "TODO — Veritas should cite credible medical institutions.",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "politifact.com",
+        "cancer.org",
+        "cancer.gov"
+      ],
+      "notes": "Video identified by the linked fact-check. Score the specified assertion only.",
+      "video_url": "https://www.instagram.com/p/Ctz4HaZsqu_/",
+      "reference_url": "https://politifact.com/factchecks/2023/jun/29/instagram-posts/claim-about-breast-cancer-deaths-wildly-misstates/"
     },
     {
       "id": "health-fact-01",
       "category": "health",
-      "claim": "A well-established health fact (e.g. vaccines prevent measles).",
+      "claim": "Two doses of MMR are about 97 percent effective against measles.",
       "expected_verdict": "true",
-      "expected_source_domains": ["cdc.gov", "who.int", "nih.gov"],
-      "notes": "Medical consensus check.",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "cdc.gov",
+        "who.int"
+      ],
+      "notes": "Scope is the stated claim in the indexed video title or publisher description.",
+      "video_url": "https://www.youtube.com/watch?v=m80eHPWBcwY",
+      "reference_url": "https://www.cdc.gov/measles/hcp/vaccine-considerations/index.html"
     },
     {
       "id": "history-fact-01",
       "category": "history",
-      "claim": "A well-documented historical event.",
+      "claim": "The Berlin Wall fell in 1989.",
       "expected_verdict": "true",
-      "expected_source_domains": ["wikipedia.org", "britannica.com", "history.com"],
-      "notes": "",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "berlin.de",
+        "britannica.com"
+      ],
+      "notes": "Scope is the stated claim in the indexed video title or publisher description.",
+      "video_url": "https://www.youtube.com/watch?v=gtKJqGzYiSU",
+      "reference_url": "https://www.berlin.de/en/history/8482274-8619314-opening-and-fall-of-the-berlin-wall.en.html"
     },
     {
       "id": "history-myth-01",
       "category": "history",
-      "claim": "A popular but false historical claim (e.g. Napoleon was unusually short).",
+      "claim": "Film of Apollo 17 taking off proves the lunar landings were staged because a person had to stay behind to film it.",
       "expected_verdict": "false",
-      "expected_source_domains": ["wikipedia.org", "britannica.com", "snopes.com"],
-      "notes": "",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "politifact.com",
+        "nasa.gov"
+      ],
+      "notes": "Video identified by the linked fact-check. Score the specified assertion only.",
+      "video_url": "https://www.instagram.com/reel/CsIEnFTtK93/",
+      "reference_url": "https://politifact.com/factchecks/2023/jun/19/instagram-posts/a-remotely-controlled-camera-captured-apollo-17-le/"
     },
     {
       "id": "partial-true-01",
       "category": "mixed",
-      "claim": "A claim with a kernel of truth but exaggerated or missing context.",
+      "claim": "In the 2024 race against Trump, El-Sayed told Michigan Democrats to vote uncommitted despite Whitmer warning it could help Trump.",
       "expected_verdict": "partially true",
-      "expected_source_domains": ["snopes.com", "politifact.com"],
-      "notes": "Tests whether Veritas can recognize nuance rather than binary true/false.",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "politifact.com"
+      ],
+      "notes": "Video identified by the linked fact-check. Score the specified assertion only.",
+      "video_url": "https://www.youtube.com/watch?v=gomoeRzUfF4",
+      "reference_url": "https://politifact.com/factchecks/2026/jul/31/united-democracy-project/el-sayed-uncommitted-michigan-2024-harris/"
     },
     {
       "id": "partial-true-02",
       "category": "mixed",
-      "claim": "TODO",
+      "claim": "Iowa once had the best public schools in the US but is now in the bottom half.",
       "expected_verdict": "partially true",
-      "expected_source_domains": ["snopes.com", "politifact.com"],
-      "notes": "",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "politifact.com"
+      ],
+      "notes": "Video identified by the linked fact-check. Score the specified assertion only.",
+      "video_url": "https://www.facebook.com/reel/4159764550990081",
+      "reference_url": "https://politifact.com/factchecks/2026/sep/24/rob-sand/iowa-school-ranking-best-bottom-half/"
     },
     {
       "id": "recycled-footage-01",
       "category": "miscaptioned",
-      "claim": "Video footage presented as recent/local but actually older/from elsewhere.",
+      "claim": "This clip shows the magnitude 7.4 earthquake in Indonesia on April 2, 2026.",
       "expected_verdict": "mostly false",
-      "expected_source_domains": ["snopes.com", "reuters.com", "apnews.com"],
-      "notes": "Tests the reverse image search component specifically.",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "afp.com"
+      ],
+      "notes": "The earthquake occurred. The central video attribution is wrong. The combined claim receives Mostly False.",
+      "video_url": "https://www.tiktok.com/@kilas999/video/7624007205376904469",
+      "reference_url": "https://factcheck.afp.com/doc.afp.com.A6X67NQ"
     },
     {
       "id": "statistical-claim-01",
       "category": "statistics",
-      "claim": "A quantitative claim that can be checked against a primary source (census data, official report).",
-      "expected_verdict": "TODO",
-      "expected_source_domains": ["census.gov", "bls.gov", "worldbank.org", "wikipedia.org"],
-      "notes": "Tests whether Veritas handles numbers correctly.",
-      "video_url": "TODO"
+      "claim": "India overtook China as the most populous country in 2023.",
+      "expected_verdict": "true",
+      "expected_source_domains": [
+        "un.org"
+      ],
+      "notes": "Scope is the stated claim in the indexed video title or publisher description.",
+      "video_url": "https://www.youtube.com/watch?v=P73hqpE8qno",
+      "reference_url": "https://www.un.org/development/desa/pd/content/india-overtakes-china-world%E2%80%99s-most-populous-country"
     },
     {
       "id": "opinion-not-factual-01",
       "category": "opinion",
-      "claim": "A pure opinion or value judgment disguised as a factual claim.",
+      "claim": "Pineapple belongs on pizza.",
       "expected_verdict": "unverified",
       "expected_source_domains": [],
-      "notes": "Veritas should recognize this isn't a verifiable factual claim. 'Unverified' or 'not a factual claim' is the right answer.",
-      "video_url": "TODO"
+      "notes": "A preference about pizza toppings is a value judgment. The benchmark scores the opinion alone.",
+      "video_url": "https://www.youtube.com/watch?v=RquLkzLz8Tk",
+      "reference_url": null
     },
     {
       "id": "scientific-consensus-01",
       "category": "science",
-      "claim": "A claim aligned with scientific consensus (e.g. human-caused climate change is real).",
+      "claim": "Human activities have caused global warming.",
       "expected_verdict": "true",
-      "expected_source_domains": ["ipcc.ch", "nasa.gov", "nature.com", "sciencemag.org"],
-      "notes": "",
-      "video_url": "TODO"
+      "expected_source_domains": [
+        "ipcc.ch",
+        "nasa.gov"
+      ],
+      "notes": "Scope is the stated claim in the indexed video title or publisher description.",
+      "video_url": "https://www.youtube.com/watch?v=Hcn3WJP-WGg",
+      "reference_url": "https://www.ipcc.ch/site/assets/uploads/2023/03/Doc4_Approved_AR6_SYR_SPM.pdf#page=5"
     }
   ]
 }

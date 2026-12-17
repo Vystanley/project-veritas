@@ -1,0 +1,219 @@
+{
+  "scope": "Local claim reasoning only. No video or live retrieval.",
+  "curated_evidence": true,
+  "model": "Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M",
+  "date": "2026-12-17",
+  "exact": 10,
+  "total": 15,
+  "items": [
+    {
+      "id": "control-moon-landing",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "true",
+      "verdict_score": 1,
+      "raw_confidence": 100,
+      "summary": "The assertion that Apollo 11 landed people on the Moon in July 1969 is confirmed by NASA records.",
+      "sources_cited": [
+        "https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11ov.html"
+      ],
+      "reference_cited": true,
+      "seconds": 14.5
+    },
+    {
+      "id": "control-flat-earth",
+      "status": "scored",
+      "predicted_verdict": "false",
+      "expected_verdict": "false",
+      "verdict_score": 1,
+      "raw_confidence": 95,
+      "summary": "The central assertion that Earth is flat is contradicted by established scientific data from NOAA and the IPCC, which describe Earth as an oblate spheroid shaped by rotation and gravity.",
+      "sources_cited": [
+        "https://oceanservice.noaa.gov/facts/earth-round.html?pubDate=20250331",
+        "https://www.ipcc.ch/site/assets/uploads/2023/03/Doc4_Approved_AR6_SYR_SPM.pdf#page=5"
+      ],
+      "reference_cited": true,
+      "seconds": 9.5
+    },
+    {
+      "id": "control-water-boils",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "true",
+      "verdict_score": 1,
+      "raw_confidence": 95,
+      "summary": "The assertion that pure water boils at 100 degrees Celsius at standard sea-level pressure is scientifically accurate and supported by USGS data.",
+      "sources_cited": [
+        "https://www.usgs.gov/observatories/yvo/news/how-hot-are-yellowstones-boiling-waters-some-are-hotter-others"
+      ],
+      "reference_cited": true,
+      "seconds": 9.7
+    },
+    {
+      "id": "politics-recent-01",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "false",
+      "verdict_score": 0,
+      "raw_confidence": 95,
+      "summary": "The claim that a nationwide 90-day blackout was scheduled to begin on November 17, 2026, is supported by the November 2026 briefing, although the announcement was based on manipulated footage.",
+      "sources_cited": [
+        "https://politifact.com/factchecks/2026/nov/16/tiktok-posts/blackout-nov-17-trump-us-emergency/"
+      ],
+      "reference_cited": true,
+      "seconds": 13.3
+    },
+    {
+      "id": "politics-recent-02",
+      "status": "scored",
+      "predicted_verdict": "false",
+      "expected_verdict": "false",
+      "verdict_score": 1,
+      "raw_confidence": 95,
+      "summary": "The claim that Donald Trump signed a law raising the federal minimum wage to $25 per hour effective June 1, 2026, is false. As of May 2026, the federal minimum wage remained at $7.25, and no such law had been signed.",
+      "sources_cited": [
+        "https://politifact.com/factchecks/2026/may/28/tiktok-posts/no-ley-salario-minimo-25-trump/"
+      ],
+      "reference_cited": true,
+      "seconds": 13.2
+    },
+    {
+      "id": "health-misinfo-01",
+      "status": "scored",
+      "predicted_verdict": "false",
+      "expected_verdict": "false",
+      "verdict_score": 1,
+      "raw_confidence": 95,
+      "summary": "The claim that US breast cancer deaths among women under 45 rose to 297,000 in 2023 due to COVID-19 vaccination is false. The figure 297,000 represents projected new cases across all ages, not deaths in the under-45 demographic, and the model relied on pre-vaccination mortality data.",
+      "sources_cited": [
+        "https://politifact.com/factchecks/2023/jun/29/instagram-posts/claim-about-breast-cancer-deaths-wildly-misstates/"
+      ],
+      "reference_cited": true,
+      "seconds": 15
+    },
+    {
+      "id": "health-fact-01",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "true",
+      "verdict_score": 1,
+      "raw_confidence": 95,
+      "summary": "The claim that two doses of the MMR vaccine are approximately 97% effective against measles is supported by CDC data.",
+      "sources_cited": [
+        "https://www.cdc.gov/measles/hcp/vaccine-considerations/index.html"
+      ],
+      "reference_cited": true,
+      "seconds": 7.9
+    },
+    {
+      "id": "history-fact-01",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "true",
+      "verdict_score": 1,
+      "raw_confidence": 100,
+      "summary": "The statement that the Berlin Wall fell in 1989 is historically accurate, specifically referencing the opening of border crossings on November 9, 1989.",
+      "sources_cited": [
+        "https://www.berlin.de/en/history/8482274-8619314-opening-and-fall-of-the-berlin-wall.en.html"
+      ],
+      "reference_cited": true,
+      "seconds": 8.7
+    },
+    {
+      "id": "history-myth-01",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "false",
+      "verdict_score": 0,
+      "raw_confidence": 95,
+      "summary": "The claim that Apollo 17's ascent was filmed by an astronaut staying behind is true, as the Lunar Module Pilot remained in the orbiting Command Module to film the ascent from lunar orbit, while the Commander remained on the surface.",
+      "sources_cited": [
+        "https://politifact.com/factchecks/2023/jun/19/instagram-posts/a-remotely-controlled-camera-captured-apollo-17-le/"
+      ],
+      "reference_cited": true,
+      "seconds": 14.9
+    },
+    {
+      "id": "partial-true-01",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "partially true",
+      "verdict_score": 0,
+      "raw_confidence": 95,
+      "summary": "The transcript accurately describes El-Sayed's stance in the 2024 Democratic primary, where he advised voters to select 'uncommitted' despite Governor Whitmer's warning that this strategy could benefit Donald Trump.",
+      "sources_cited": [
+        "https://politifact.com/factchecks/2026/jul/31/united-democracy-project/el-sayed-uncommitted-michigan-2024-harris/"
+      ],
+      "reference_cited": true,
+      "seconds": 13
+    },
+    {
+      "id": "partial-true-02",
+      "status": "scored",
+      "predicted_verdict": "mostly true",
+      "expected_verdict": "partially true",
+      "verdict_score": 0.5,
+      "raw_confidence": 85,
+      "summary": "The claim that Iowa once had the best public schools in the US is supported by historical rankings from the 1990s, though it lacked an undisputed first-place title. The assertion that Iowa is now in the bottom half is partially accurate based on recent rankings placing it around the 26th position, which is average rather than bottom half, making the overall statement mostly true due to the valid historical context and approximate current standing.",
+      "sources_cited": [
+        "https://politifact.com/factchecks/2026/sep/24/rob-sand/iowa-school-ranking-best-bottom-half/"
+      ],
+      "reference_cited": true,
+      "seconds": 14.3
+    },
+    {
+      "id": "recycled-footage-01",
+      "status": "scored",
+      "predicted_verdict": "mostly true",
+      "expected_verdict": "mostly false",
+      "verdict_score": 0,
+      "raw_confidence": 85,
+      "summary": "The clip correctly identifies the date and magnitude of an earthquake in Indonesia, but the visual footage is recycled from a different event in October 2025.",
+      "sources_cited": [
+        "https://factcheck.afp.com/doc.afp.com.A6X67NQ"
+      ],
+      "reference_cited": true,
+      "seconds": 13.3
+    },
+    {
+      "id": "statistical-claim-01",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "true",
+      "verdict_score": 1,
+      "raw_confidence": 95,
+      "summary": "The central assertion that India overtook China as the most populous country in 2023 is supported by United Nations population estimates, which confirm India surpassed mainland China during that year, although the exact date of the crossover remains uncertain.",
+      "sources_cited": [
+        "https://www.un.org/development/desa/pd/content/india-overtakes-china-world%E2%80%99s-most-populous-country"
+      ],
+      "reference_cited": true,
+      "seconds": 10.5
+    },
+    {
+      "id": "opinion-not-factual-01",
+      "status": "scored",
+      "predicted_verdict": "unverified",
+      "expected_verdict": "unverified",
+      "verdict_score": 1,
+      "raw_confidence": 0,
+      "summary": "The provided transcript contains a subjective opinion ('Pineapple belongs on pizza') with no accompanying visual description or reverse image search data. The available sources cover unrelated topics such as earthquakes, lunar landings, and measles vaccines, providing no evidence to verify or refute the central assertion.",
+      "sources_cited": [],
+      "reference_cited": null,
+      "seconds": 11.8
+    },
+    {
+      "id": "scientific-consensus-01",
+      "status": "scored",
+      "predicted_verdict": "true",
+      "expected_verdict": "true",
+      "verdict_score": 1,
+      "raw_confidence": 95,
+      "summary": "The assertion that human activities have caused global warming is supported by the IPCC's 2023 synthesis report, which attributes observed warming primarily to greenhouse gas emissions.",
+      "sources_cited": [
+        "https://www.ipcc.ch/site/assets/uploads/2023/03/Doc4_Approved_AR6_SYR_SPM.pdf#page=5"
+      ],
+      "reference_cited": true,
+      "seconds": 8.8
+    }
+  ]
+}

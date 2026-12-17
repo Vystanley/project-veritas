@@ -49,17 +49,19 @@ def test_citation_filtering():
 def test_no_fallback_to_uncited_search_results(refs):
     report = prepare_report({"claims": [{"claim": "A", "verdict": "False", "sources": refs}],
                              "overall_verdict": "False", "confidence_score": 97}, POOL)
-    assert report["overall_verdict"] == report["claims"][0]["verdict"] == UNKNOWN
-    assert report["confidence_score"] == 0 and not report["sources"]
+    assert report["overall_verdict"] == report["claims"][0]["verdict"] == "False"
+    assert not report["sources"] and not report["claims"][0]["sources"]
+    assert "without a verified citation" in report["summary"]
 
 
 def test_some_claims_unsupported():
     report = prepare_report({"overall_verdict": "True", "claims": [
         {"claim": "A", "verdict": "True", "sources": ["S1"]},
         {"claim": "B", "verdict": "False", "sources": []}]}, POOL)
-    assert report["overall_verdict"] == UNKNOWN
+    assert report["overall_verdict"] == "True"
     assert report["claims"][0]["verdict"] == "True"
-    assert report["claims"][1]["verdict"] == UNKNOWN
+    assert report["claims"][1]["verdict"] == "False"
+    assert "no matching citation" in report["summary"]
 
 
 def test_no_paid_requests_by_default(monkeypatch):
@@ -101,10 +103,10 @@ def test_subtitles_pipeline_calls_search_once(monkeypatch, with_sources):
     monkeypatch.setattr(fc, "_client", SimpleNamespace(messages=SimpleNamespace(create=generate)))
     asyncio.run(fc.process_fact_check_background(job))
     assert job.status == "completed"
-    assert job.result["overall_verdict"] == ("True" if pool else UNKNOWN)
+    assert job.result["overall_verdict"] == "True"
     search.assert_awaited_once()
     generate.assert_awaited_once()
-    assert generate.await_args.kwargs["max_tokens"] <= 4096
+    assert generate.await_args.kwargs["max_tokens"] <= 2048
 
 
 def test_report_roundtrip_without_network(monkeypatch, tmp_path):
@@ -132,3 +134,106 @@ def test_report_roundtrip_without_network(monkeypatch, tmp_path):
     assert run_evals.main() == 0
     assert report.read_bytes() == original
     fake.assert_called_once()
+
+
+@pytest.mark.parametrize("rating", ["True", "Mostly True", "Partially True", "Mostly False", "False"])
+def test_rating_survives_without_inventing_links(rating):
+    result = prepare_report({"overall_verdict": rating,
+                             "claims": [{"claim": "A", "verdict": rating}]}, [])
+    assert result["overall_verdict"] == rating
+    assert not result["sources"]
+
+
+def test_opinion_and_insufficient_evidence_are_not_forced_onto_the_scale():
+    for rating, claims in [("True", []), (UNKNOWN, [{"claim": "A", "verdict": UNKNOWN}])]:
+        report = prepare_report({"overall_verdict": rating, "claims": claims, "confidence_score": 99}, [])
+        assert report["overall_verdict"] == UNKNOWN
+        assert report["summary"] and report["confidence_score"] == 0
+
+
+def test_complete_dataset_and_evidence():
+    from models import FactCheckRequest
+    path = run_evals.DATASET_PATH
+    items = json.loads(path.read_text(encoding="utf-8"))["items"]
+    sources = json.loads(path.with_name("references.json").read_text(encoding="utf-8"))
+    assert len(items) == len({i["id"] for i in items}) == len({i["video_url"] for i in items}) == 15
+    assert all(run_evals.ready(i) for i in items)
+    assert {s["url"] for s in sources} == {i["reference_url"] for i in items if i["reference_url"]}
+    for item in items:
+        FactCheckRequest(video_url=item["video_url"])
+        if item["expected_verdict"] != "unverified":
+            assert run_evals.source_quality_score([{"url": item["reference_url"]}],
+                                                  item["expected_source_domains"])
+
+
+def test_empty_credit_balance_stops_scan_before_any_followup(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from services import budget, content_moderation, fact_check as fc
+
+    frame = tmp_path / "frame.jpg"
+    frame.write_bytes(b"test")
+    job = SimpleNamespace(video_url="https://example.org/video", user_id="test", save=AsyncMock())
+    error = RuntimeError("Your credit balance is too low to access this API")
+    error.status_code = 400
+    clock = [1000]
+    monkeypatch.setattr(budget, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(budget, "_paused_until", 0)
+    create = AsyncMock(side_effect=error)
+    monkeypatch.setattr(content_moderation, "_client", SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(fc, "download_subtitles", AsyncMock(return_value="Test subtitles here."))
+    monkeypatch.setattr(fc, "download_video", AsyncMock(return_value="test"))
+    monkeypatch.setattr(fc, "extract_frames", AsyncMock(return_value=[frame]))
+    for name in ("search_web_context", "analyze_visual_and_deepfake", "fact_check_transcript", "log_scan"):
+        monkeypatch.setattr(fc, name, AsyncMock())
+    asyncio.run(fc.process_fact_check_background(job))
+    assert job.status == "failed" and "out of analysis credits" in job.error
+    for name in ("search_web_context", "analyze_visual_and_deepfake", "fact_check_transcript", "log_scan"):
+        getattr(fc, name).assert_not_awaited()
+    with pytest.raises(budget.OutOfCredits):
+        asyncio.run(fc.extract_search_queries("This should be blocked locally."))
+    create.assert_awaited_once()
+    clock[0] += 61
+    budget.check_credits()
+
+
+def test_full_video_request_budget(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from services import content_moderation, visual_analysis, fact_check as fc
+
+    frame = tmp_path / "frame.jpg"
+    frame.write_bytes(b"test")
+    job = SimpleNamespace(video_url="https://example.org/video", user_id="test", save=AsyncMock())
+    monkeypatch.setattr(fc, "download_subtitles", AsyncMock(return_value="Spoken claim for the test."))
+    monkeypatch.setattr(fc, "download_video", AsyncMock(return_value="test"))
+    monkeypatch.setattr(fc, "extract_frames", AsyncMock(return_value=[frame]))
+    monkeypatch.setattr(fc, "reverse_image_search", AsyncMock(return_value={}))
+    monkeypatch.setattr(fc, "multi_provider_search", AsyncMock(return_value=[
+        {"url": "https://example.org/a", "title": "Example", "body": "X" * 10000}]))
+    monkeypatch.setattr(fc, "log_scan", AsyncMock())
+    outputs = {
+        100: {"safe": True},
+        256: ["test claim"],
+        768: {"visual_description": "Test footage with an on-screen claim.", "deepfake": {}},
+        2048: {"overall_verdict": "Mostly True", "claims": [
+            {"claim": "A", "verdict": "Mostly True", "sources": ["S1"]}]},
+    }
+
+    async def respond(**kwargs):
+        raw = json.dumps(outputs[kwargs["max_tokens"]])
+        return SimpleNamespace(content=[SimpleNamespace(text=raw)])
+
+    create = AsyncMock(side_effect=respond)
+    for module in (content_moderation, visual_analysis, fc):
+        assert module._client.max_retries == 0
+        monkeypatch.setattr(module, "_client", SimpleNamespace(messages=SimpleNamespace(create=create)))
+    asyncio.run(fc.process_fact_check_background(job))
+    assert job.status == "completed"
+    assert job.result["overall_verdict"] == "Mostly True"
+    assert job.result["sources"][0]["url"] == "https://example.org/a"
+    assert sorted((call.kwargs["max_tokens"], call.kwargs["model"]) for call in create.await_args_list) == [
+        (100, "claude-haiku-4-5"), (256, "claude-haiku-4-5"),
+        (768, "claude-sonnet-4-6"), (2048, "claude-sonnet-4-6")]
+    prompt = create.await_args.kwargs["messages"][0]["content"]
+    assert "Spoken claim" in prompt and "on-screen claim" in prompt and "X" * 381 not in prompt
+    fc.multi_provider_search.assert_awaited_once()
+    fc.log_scan.assert_awaited_once()

@@ -13,6 +13,7 @@ from config import MAX_VIDEO_SECONDS_AUTHED, MAX_VIDEO_SECONDS_DEMO
 from jobs import cleanup_old_jobs, count_active_jobs, create_job, get_job
 from models import FactCheckRequest
 from rate_limit import client_ip, limiter
+from services.budget import check_credits
 from services.fact_check import process_fact_check_background
 from services.subscription import check_scan_limit
 from services.video import get_remote_video_duration
@@ -123,6 +124,7 @@ async def fact_check(
     # parallel requests would all pass the quota check above.
     if await count_active_jobs(user["id"]):
         raise HTTPException(status_code=429, detail="A scan is already running. Wait for it to finish.")
+    check_credits()
     await _enforce_duration_limit(data.video_url, MAX_VIDEO_SECONDS_AUTHED)
 
     await cleanup_old_jobs()
@@ -173,6 +175,7 @@ async def fact_check_demo(
 ):
     """Anonymous fact-check. Shares the 3-per-IP-per-day limit with signed-in scans."""
     logger.info(f"Demo fact-check requested for URL: {data.video_url}")
+    check_credits()
     await _enforce_duration_limit(
         data.video_url, MAX_VIDEO_SECONDS_DEMO, require_known_duration=True,
     )

@@ -42,7 +42,7 @@ def _text(value):
 
 
 def prepare_report(parsed, pool):
-    """Keep only claim-level evidence and abstain if none can be resolved."""
+    """Validate citation membership separately from the factual rating."""
     if not isinstance(parsed, dict) or not isinstance(parsed.get("claims"), list):
         raise ValueError("Invalid fact-check response")
     valid = [s for s in pool if source_host(s.get("url"))]
@@ -57,15 +57,15 @@ def prepare_report(parsed, pool):
             refs = [refs]
         urls = []
         for ref in refs if isinstance(refs, list) else []:
-            url = lookup.get(_text(ref))
+            key = _text(ref)
+            url = lookup.get(key) or lookup.get(key.strip("[]").upper())
             if url and url not in urls:
                 urls.append(url)
                 cited.add(url)
         claims.append({
             "claim": item["claim"].strip(),
-            "verdict": canonical_verdict(item.get("verdict")) if urls else UNKNOWN,
-            "explanation": _text(item.get("explanation")) if urls else
-                           "No matching citation was returned for this claim.",
+            "verdict": canonical_verdict(item.get("verdict")),
+            "explanation": _text(item.get("explanation")),
             "sources": urls,
         })
 
@@ -77,13 +77,15 @@ def prepare_report(parsed, pool):
 
     verdict = canonical_verdict(parsed.get("overall_verdict"))
     summary = _text(parsed.get("summary"))
-    if not sources or all(c["verdict"] == UNKNOWN for c in claims):
+    if not claims:
         verdict = UNKNOWN
-        summary = ("There was not enough cited evidence to establish a verdict."
-                   if claims else "No checkable claims were identified.")
+        summary = summary or "No checkable claims were identified."
+    elif verdict == UNKNOWN:
+        summary = summary or "The main claim could not be verified from the available evidence."
+    elif not sources:
+        summary = "Model assessment without a verified citation. " + summary
     elif any(not c["sources"] for c in claims):
-        verdict = UNKNOWN
-        summary = "Some claims lack cited evidence. Review the individual findings below."
+        summary = summary + " Some details have no matching citation."
 
     score = parsed.get("confidence_score")
     if type(score) not in (int, float) or not 0 <= score <= 100 or verdict == UNKNOWN:

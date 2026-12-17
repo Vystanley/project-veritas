@@ -81,9 +81,9 @@ FastAPI Backend (Render)
    +-- +-- Visual + Deepfake analysis --- Claude Sonnet (1 combined call)
    |   +-- Audio transcription --------- Google STT (120s cap, 2 chunks)
    |   +-- Reverse image search -------- imgbb -> SerpApi Google Lens
-   |   +-- Web search (if subtitles found early, runs in parallel)
+   |   +-- Web search after moderation if subtitles found
    |
-   +-- Web context search -- Tavily + DDG + Wikipedia + Brave (parallel)
+   +-- Web context search if still needed (one search stage per job)
    |
    +-- Final fact-check ---- Claude Sonnet (verdict + per-claim citations)
        |
@@ -160,9 +160,9 @@ Project Veritas/
 
 ## Evaluation
 
-The [evaluation guide](backend/evals/README.md) explains how to check dataset coverage and rescore saved predictions without API calls. Only one of the 15 video slots has a URL at present. The historical report is a single example, insufficient to estimate current accuracy.
+The [evaluation guide](backend/evals/README.md) explains how to check dataset coverage and rescore saved predictions without API calls. All 15 cases have claim labels and video links. The historical production report contains one result. Local model tests cover claim reasoning only.
 
-The backend accepts citations only from retrieved sources and returns an unclear verdict when a claim lacks a matching citation. A matching URL does not establish that the source supports the claim. The tests cover label consistency, citation handling and request limits using local examples and mocks.
+The backend accepts citations only from retrieved sources. Missing citations are flagged separately from the five-point verdict. Opinions and claims with insufficient evidence can remain unrated. A matching URL alone cannot establish support. The tests cover label consistency, citation handling and request limits using local examples and mocks.
 
 ---
 
@@ -174,7 +174,9 @@ The scan pipeline went through several rounds of optimization to bring scan time
 - Audio transcription capped at 120 seconds (2 chunks instead of 5+)
 - Visual analysis and deepfake detection merged into a single LLM call
 - Search query extraction uses Claude Haiku (5x faster than Sonnet for this task)
-- Web search starts in parallel with video analysis when subtitles are found early
+- After moderation, web search can overlap with visual analysis when subtitles are available.
+- Claude requests have no automatic SDK retries. Explicit credit exhaustion stops the scan and pauses new submissions on that worker for 60 seconds. Already running calls may still consume credits.
+- Sonnet output limits are 768 tokens for vision and 2,048 for reasoning. Actual costs depend on input, images and output. The server logs token counts by stage. Account billing controls remain in Claude Console.
 - Video download timeout reduced from 120s to 60s per strategy
 - Frame count reduced from 8 to 5, image resolution from 768px to 512px
 - Redundant audio format conversions eliminated (straight to WAV)

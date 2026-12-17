@@ -8,18 +8,19 @@ from typing import List
 import anthropic
 
 from config import ANTHROPIC_API_KEY
+from services.budget import OutOfCredits, complete
 from models import DeepfakeResult
 
 logger = logging.getLogger(__name__)
 
-_client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY)
+_client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY, max_retries=0)
 
 
 async def analyze_deepfake(frames: List[str], video_url: str) -> DeepfakeResult:
     """Analyze video frames for deepfake indicators using a vision LLM."""
     if not frames:
         return DeepfakeResult(
-            is_deepfake=False, confidence=0, risk_level="low",
+            is_deepfake=False, confidence=0, risk_level="unknown",
             analysis="No frames available for analysis.", indicators=[],
         )
 
@@ -69,7 +70,8 @@ RESPOND WITH VALID JSON ONLY:
 
 Be conservative — only flag as high risk if strong indicators are present. Many legitimate videos have minor artifacts from compression."""
 
-        response = await _client.messages.create(
+        response = await complete(
+            _client, "deepfake",
             model="claude-haiku-4-5",
             max_tokens=512,
             system=system_msg,
@@ -91,6 +93,8 @@ Be conservative — only flag as high risk if strong indicators are present. Man
             analysis=result.get("analysis", ""),
             indicators=result.get("indicators", []),
         )
+    except OutOfCredits:
+        raise
     except Exception as e:
         logger.error(f"Deepfake analysis error: {e}")
         return DeepfakeResult(

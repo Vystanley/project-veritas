@@ -16,7 +16,7 @@ const VERDICTS: Record<VerdictKind, Verdict> = {
   mixed: { kind: "mixed", label: "Partly true", text: "text-v-mixed", bg: "bg-v-mixed" },
   "mostly-false": { kind: "mostly-false", label: "Mostly false", text: "text-v-mostly-false", bg: "bg-v-mostly-false" },
   false: { kind: "false", label: "False", text: "text-v-false", bg: "bg-v-false" },
-  unknown: { kind: "unknown", label: "Unclear", text: "text-v-unknown", bg: "bg-v-unknown" },
+  unknown: { kind: "unknown", label: "Insufficient evidence", text: "text-v-unknown", bg: "bg-v-unknown" },
 };
 
 /**

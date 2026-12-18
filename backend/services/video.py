@@ -139,6 +139,25 @@ async def has_audio_stream(video_path: str) -> bool:
     return rc != 0 or bool(stdout.strip())
 
 
+def read_post_context(temp_dir: str) -> str:
+    """Keep the publisher's framing separate from speech and independent evidence."""
+    try:
+        with open(os.path.join(temp_dir, "post.json"), encoding="utf-8") as stream:
+            post = json.loads(stream.readline(65536))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(post, dict):
+        return ""
+    parts = []
+    for key in ("title", "description"):
+        value = post.get(key)
+        if isinstance(value, str):
+            text = " ".join(re.sub(r"https?://\S+", "", value).split())[:350]
+            if text and text not in parts:
+                parts.append(text)
+    return " | ".join(parts)[:420]
+
+
 async def download_subtitles(video_url: str, temp_dir: str) -> Optional[str]:
     """Try to download subtitles/captions from the video.
 
@@ -149,6 +168,8 @@ async def download_subtitles(video_url: str, temp_dir: str) -> Optional[str]:
     sub_path = os.path.join(temp_dir, "subs")
     cmd = [
         YT_DLP_PATH,
+        # Capture the public title and caption in the same metadata request.
+        "--print-to-file", "%(.{title,description})j", os.path.join(temp_dir, "post.json"),
         "--write-subs",
         "--write-auto-subs",
         "--sub-langs", "en.*,eng.*",

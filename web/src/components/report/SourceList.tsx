@@ -14,7 +14,7 @@ export function SourceList({ sources }: { sources: SourceItem[] }) {
                 {s.title || s.url} <span aria-hidden="true" className="text-ink-3">↗</span>
               </span>
             </a>
-            {s.description && <p className="mt-1 line-clamp-2 max-w-prose text-sm text-ink-2">{s.description}</p>}
+            {s.description && <p className="mt-1 max-w-prose text-sm text-ink-2">{s.description}</p>}
           </div>
         </li>
       ))}

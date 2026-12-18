@@ -1,0 +1,213 @@
+{
+  "scope": "Matched video inputs with the original captions, public post metadata and available video frames",
+  "baseline": "403e19f",
+  "models": {
+    "moderation": "claude-haiku-4-5",
+    "queries": "claude-haiku-4-5",
+    "vision": "claude-sonnet-4-6",
+    "verdict": "claude-sonnet-4-6"
+  },
+  "usage_columns": [
+    "stage",
+    "input_tokens",
+    "output_tokens"
+  ],
+  "items": [
+    {
+      "id": "control-flat-earth",
+      "status": "scored",
+      "expected_verdict": "false",
+      "previous_verdict": "false",
+      "predicted_verdict": "false",
+      "previous_citation_count": 0,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["moderation", 1530, 13],
+        ["queries", 281, 71],
+        ["vision", 3574, 434],
+        ["verdict", 1292, 1005]
+      ],
+      "usage": [
+        ["moderation", 1530, 13],
+        ["vision", 3496, 319],
+        ["queries", 283, 92],
+        ["verdict", 817, 468]
+      ],
+      "previous_vision": true,
+      "vision": true
+    },
+    {
+      "id": "control-moon-landing",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "mostly true",
+      "predicted_verdict": "true",
+      "previous_citation_count": 0,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["queries", 266, 75],
+        ["verdict", 1329, 692]
+      ],
+      "usage": [
+        ["queries", 248, 111],
+        ["verdict", 823, 526]
+      ],
+      "previous_vision": false,
+      "vision": false
+    },
+    {
+      "id": "health-fact-01",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "mostly true",
+      "predicted_verdict": "true",
+      "previous_citation_count": 0,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/MMR_vaccine",
+        "https://en.wikipedia.org/wiki/Measles_vaccine"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/MMR_vaccine",
+        "https://en.wikipedia.org/wiki/Measles_vaccine"
+      ],
+      "previous_usage": [
+        ["queries", 316, 81],
+        ["verdict", 1381, 704]
+      ],
+      "usage": [
+        ["queries", 275, 50],
+        ["verdict", 1645, 526]
+      ],
+      "previous_vision": false,
+      "vision": false
+    },
+    {
+      "id": "opinion-not-factual-01",
+      "status": "scored",
+      "expected_verdict": "unverified",
+      "previous_verdict": "false",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 2,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["moderation", 1530, 13],
+        ["queries", 337, 48],
+        ["vision", 3567, 384],
+        ["verdict", 1099, 600]
+      ],
+      "usage": [
+        ["moderation", 1530, 13],
+        ["vision", 3496, 308],
+        ["queries", 279, 33],
+        ["verdict", 867, 77]
+      ],
+      "previous_vision": true,
+      "vision": true
+    },
+    {
+      "id": "partial-true-01",
+      "status": "backend_failed",
+      "expected_verdict": "partially true",
+      "previous_verdict": "partially true",
+      "predicted_verdict": null,
+      "previous_citation_count": 2,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["moderation", 694, 13],
+        ["queries", 204, 80],
+        ["vision", 1475, 428],
+        ["verdict", 1159, 991]
+      ],
+      "usage": [
+        ["moderation", 694, 13],
+        ["vision", 1406, 331],
+        ["queries", 257, 46],
+        ["verdict", 997, 750]
+      ],
+      "previous_vision": true,
+      "vision": true,
+      "error": "The analysis returned an incomplete report."
+    },
+    {
+      "id": "partial-true-02",
+      "status": "scored",
+      "expected_verdict": "partially true",
+      "previous_verdict": "partially true",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 0,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/2026_Iowa_gubernatorial_election"
+      ],
+      "main_sources": [],
+      "previous_usage": [
+        ["moderation", 1530, 13],
+        ["vision", 3562, 404],
+        ["queries", 270, 63],
+        ["verdict", 1185, 758]
+      ],
+      "usage": [
+        ["moderation", 1530, 13],
+        ["vision", 3496, 303],
+        ["queries", 249, 40],
+        ["verdict", 1045, 368]
+      ],
+      "previous_vision": true,
+      "vision": true
+    },
+    {
+      "id": "recycled-footage-01",
+      "status": "scored",
+      "expected_verdict": "mostly false",
+      "previous_verdict": "unverified",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 0,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["moderation", 1530, 13],
+        ["queries", 106, 31],
+        ["vision", 3568, 392],
+        ["verdict", 684, 287]
+      ],
+      "usage": [
+        ["moderation", 1530, 13],
+        ["vision", 3496, 298],
+        ["queries", 212, 106],
+        ["verdict", 736, 268]
+      ],
+      "previous_vision": true,
+      "vision": true
+    },
+    {
+      "id": "scientific-consensus-01",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "mostly true",
+      "predicted_verdict": "true",
+      "previous_citation_count": 0,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/Ethics_of_climate_change",
+        "https://en.wikipedia.org/wiki/Scientific_consensus_on_climate_change",
+        "https://en.wikipedia.org/wiki/Climate_change"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/Scientific_consensus_on_climate_change",
+        "https://en.wikipedia.org/wiki/Climate_change"
+      ],
+      "previous_usage": [
+        ["queries", 255, 68],
+        ["verdict", 1588, 707]
+      ],
+      "usage": [
+        ["queries", 243, 39],
+        ["verdict", 1239, 482]
+      ],
+      "previous_vision": false,
+      "vision": false
+    }
+  ]
+}

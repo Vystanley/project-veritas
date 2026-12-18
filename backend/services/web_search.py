@@ -63,45 +63,27 @@ async def _ddg_search(query: str) -> List[dict]:
 
 
 async def _wikipedia_search(query: str) -> List[dict]:
-    """Wikipedia MediaWiki API search — no key needed."""
+    """Retrieve article introductions in the search request, without a second fetch."""
     url = (
-        "https://en.wikipedia.org/w/api.php"
-        f"?action=query&list=search&srsearch={quote(query)}"
-        "&srlimit=3&format=json&srprop=snippet|timestamp"
+        "https://en.wikipedia.org/w/api.php?action=query&generator=search"
+        f"&gsrsearch={quote(query)}&gsrlimit=3&prop=extracts&exintro=1"
+        "&explaintext=1&exlimit=3&exchars=1400&format=json"
     )
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.get(
-                url,
-                headers={"User-Agent": "Veritas/1.0 (fact-checking app)"},
-            )
+            resp = await client.get(url, headers={
+                "User-Agent": "VeritasFactCheck/1.0 (https://project-veritas-mauve.vercel.app; educational citation lookup)"
+            })
             resp.raise_for_status()
-            data = resp.json()
+            pages = resp.json().get("query", {}).get("pages", {})
+        return [{
+            "title": page["title"],
+            "url": "https://en.wikipedia.org/wiki/" + quote(page["title"].replace(" ", "_")),
+            "body": page["extract"], "date": "", "provider": "wikipedia",
+        } for page in pages.values() if page.get("title") and page.get("extract")]
     except Exception as e:
-        logger.debug(f"Wikipedia search failed for {query!r}: {e}")
+        logger.debug("Wikipedia search unavailable (%s)", type(e).__name__)
         return []
-
-    results = []
-    for hit in data.get("query", {}).get("search", []) or []:
-        title = hit.get("title", "")
-        if not title:
-            continue
-        # Strip the HTML <span> highlights Wikipedia wraps around matched terms.
-        snippet = (
-            hit.get("snippet", "")
-            .replace('<span class="searchmatch">', "")
-            .replace("</span>", "")
-            .strip()
-        )
-        page_url = f"https://en.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}"
-        results.append({
-            "title": f"Wikipedia: {title}",
-            "url": page_url,
-            "body": snippet,
-            "date": hit.get("timestamp", "")[:10],  # "2024-03-15T..." → "2024-03-15"
-            "provider": "wikipedia",
-        })
-    return results
 
 
 async def _brave_search(query: str) -> List[dict]:
@@ -187,7 +169,7 @@ async def multi_provider_search(queries: List[str]) -> List[dict]:
     """
     tasks = []
     seen_queries = set()
-    for q in queries[:5]:
+    for q in queries[:3]:
         key = " ".join(q.casefold().split())
         if not key or key in seen_queries:
             continue

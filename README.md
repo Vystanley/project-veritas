@@ -24,15 +24,15 @@ This is a solo student project built as a portfolio piece and scholarship submis
 
 When you submit a video URL, Veritas runs a multi-stage analysis pipeline:
 
-1. **Subtitle extraction** - Checks for existing captions first (instant) before falling back to audio transcription.
+1. **Subtitle extraction** - Reads available captions and the publisher's title and description during one metadata request. The post frames what is being claimed and cannot independently verify itself.
 2. **Video download & frame extraction** - Downloads the video via yt-dlp and pulls representative frames for visual analysis.
-3. **Speech-to-text** - Converts spoken audio to text using Google Speech Recognition, capped at 120 seconds for speed.
+3. **Speech-to-text** - Converts spoken audio to text using Google Speech Recognition, capped at five minutes.
 4. **Visual + deepfake analysis** - A single Claude AI vision call reads all on-screen text (captions, overlays, headlines, graphs) and checks for deepfake/AI-generation indicators at the same time.
 5. **Reverse image search** - Uploads a key frame to Google Lens via SerpApi to detect if footage has been recycled or taken out of context from older content.
 6. **Web search** - Queries DuckDuckGo, Wikipedia, Brave Search, and Tavily in parallel to find real sources related to the claims.
 7. **AI fact-check** - Claude Sonnet looks at the transcript + visual content + web sources and produces a structured verdict with per-claim explanations and citations.
 
-All of these steps run in parallel where possible. Source citations are gated, meaning the AI can only cite URLs that came back from real web searches. Fabricated citations are automatically detected, dropped, and logged.
+Veritas waits for speech and screen analysis before generating up to three queries in a single call. It ranks the retrieved excerpts locally. The main claim determines the verdict. Details have their own ratings and cannot override it. New structured citations require a retrieved source ID and a matching passage in that excerpt.
 
 ---
 
@@ -79,11 +79,10 @@ FastAPI Backend (Render)
    +-- Video download (yt-dlp, 2 strategies, 60s timeout)
    |
    +-- +-- Visual + Deepfake analysis --- Claude Sonnet (1 combined call)
-   |   +-- Audio transcription --------- Google STT (120s cap, 2 chunks)
+   |   +-- Audio transcription --------- Google STT (5 minute cap)
    |   +-- Reverse image search -------- imgbb -> SerpApi Google Lens
-   |   +-- Web search after moderation if subtitles found
    |
-   +-- Web context search if still needed (one search stage per job)
+   +-- Web search using speech, screen and post together (once)
    |
    +-- Final fact-check ---- Claude Sonnet (verdict + per-claim citations)
        |
@@ -99,7 +98,7 @@ Key design decisions:
 - **Subtitles first** - Checking for existing captions before downloading saves 30-60 seconds on videos that already have them.
 - **Parallel execution** - Deepfake, visual analysis, transcription, and reverse image search all run at the same time.
 - **Citation gating** - The AI gets a numbered source pool from real web searches and can only cite those IDs. Any hallucinated URL gets automatically dropped.
-- **Capped transcription** - Audio is capped at 120 seconds (2 chunks max) to balance transcript completeness with speed on free infrastructure.
+- **Capped transcription** - Audio is capped at five minutes to balance transcript completeness with speed on free infrastructure.
 
 ---
 
@@ -160,9 +159,9 @@ Project Veritas/
 
 ## Evaluation
 
-The [evaluation guide](backend/evals/README.md) explains how to check dataset coverage and rescore saved predictions without API calls. All 15 cases have claim labels and video links. The historical production report contains one result. Local model tests cover claim reasoning only.
+The [evaluation guide](backend/evals/README.md) explains how to check dataset coverage and rescore saved predictions without API calls. All 15 cases have claim labels and video links. The guide distinguishes the older single scan, the local model comparison and the live Claude benchmark.
 
-The backend accepts citations only from retrieved sources. Missing citations are flagged separately from the five-point verdict. Opinions and claims with insufficient evidence can remain unrated. A matching URL alone cannot establish support. The tests cover label consistency, citation handling and request limits using local examples and mocks.
+The backend accepts citations only from retrieved sources. Missing citations are flagged separately from the five-point verdict. Opinions and claims with insufficient evidence can remain unrated. A matching excerpt proves that the quoted text was retrieved. Whether it supports the conclusion still requires review. The tests cover label consistency, citation handling and request limits using local examples and mocks.
 
 ---
 
@@ -171,12 +170,12 @@ The backend accepts citations only from retrieved sources. Missing citations are
 The scan pipeline went through several rounds of optimization to bring scan times from 10+ minutes down to about 2 minutes on free infrastructure:
 
 - Subtitles are checked before video download (saves 30-60s when available)
-- Audio transcription capped at 120 seconds (2 chunks instead of 5+)
+- Audio transcription capped at five minutes
 - Visual analysis and deepfake detection merged into a single LLM call
 - Search query extraction uses Claude Haiku (5x faster than Sonnet for this task)
-- After moderation, web search can overlap with visual analysis when subtitles are available.
+- Search follows visual analysis so it can use visible claims even when subtitles exist. This may add latency.
 - Claude requests have no automatic SDK retries. Explicit credit exhaustion stops the scan and pauses new submissions on that worker for 60 seconds. Already running calls may still consume credits.
-- Sonnet output limits are 768 tokens for vision and 2,048 for reasoning. Actual costs depend on input, images and output. The server logs token counts by stage. Account billing controls remain in Claude Console.
+- Output limits are 100 tokens for moderation, 112 for queries, 512 for vision and 1,152 for reasoning. Actual costs depend on input, images and output. The server logs token counts by stage. Account billing controls remain in Claude Console.
 - Video download timeout reduced from 120s to 60s per strategy
 - Frame count reduced from 8 to 5, image resolution from 768px to 512px
 - Redundant audio format conversions eliminated (straight to WAV)

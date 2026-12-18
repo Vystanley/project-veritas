@@ -97,8 +97,8 @@ def test_subtitles_pipeline_calls_search_once(monkeypatch, with_sources):
     pool = POOL if with_sources else []
     search = AsyncMock(return_value=("S1" if pool else "", pool))
     monkeypatch.setattr(fc, "search_web_context", search)
-    output = {"overall_verdict": "True", "confidence_score": 90, "summary": "Test",
-              "claims": [{"claim": "A", "verdict": "True", "sources": ["S1"]}]}
+    output = {"confidence_score": 90, "summary": "Test",
+              "main": {"claim": "A", "verdict": "True", "sources": []}}
     generate = AsyncMock(return_value=SimpleNamespace(content=[SimpleNamespace(text=json.dumps(output))]))
     monkeypatch.setattr(fc, "_client", SimpleNamespace(messages=SimpleNamespace(create=generate)))
     asyncio.run(fc.process_fact_check_background(job))
@@ -208,14 +208,14 @@ def test_full_video_request_budget(monkeypatch, tmp_path):
     monkeypatch.setattr(fc, "extract_frames", AsyncMock(return_value=[frame]))
     monkeypatch.setattr(fc, "reverse_image_search", AsyncMock(return_value={}))
     monkeypatch.setattr(fc, "multi_provider_search", AsyncMock(return_value=[
-        {"url": "https://example.org/a", "title": "Example", "body": "X" * 10000}]))
+        {"url": "https://example.org/a", "title": "Spoken test", "body": "A test claim appears here. " + "X" * 10000}]))
     monkeypatch.setattr(fc, "log_scan", AsyncMock())
     outputs = {
         100: {"safe": True},
-        256: ["test claim"],
-        768: {"visual_description": "Test footage with an on-screen claim.", "deepfake": {}},
-        2048: {"overall_verdict": "Mostly True", "claims": [
-            {"claim": "A", "verdict": "Mostly True", "sources": ["S1"]}]},
+        112: ["test claim"],
+        512: {"visual_description": "Test footage with an on-screen claim.", "deepfake": {}},
+        1152: {"main": {"claim": "A", "verdict": "Mostly True", "sources": [
+            {"id": "S1", "quote": "A test claim appears here"}]}},
     }
 
     async def respond(**kwargs):
@@ -229,11 +229,79 @@ def test_full_video_request_budget(monkeypatch, tmp_path):
     asyncio.run(fc.process_fact_check_background(job))
     assert job.status == "completed"
     assert job.result["overall_verdict"] == "Mostly True"
+    assert job.result["claims"][0]["is_primary"]
     assert job.result["sources"][0]["url"] == "https://example.org/a"
     assert sorted((call.kwargs["max_tokens"], call.kwargs["model"]) for call in create.await_args_list) == [
-        (100, "claude-haiku-4-5"), (256, "claude-haiku-4-5"),
-        (768, "claude-sonnet-4-6"), (2048, "claude-sonnet-4-6")]
+        (100, "claude-haiku-4-5"), (112, "claude-haiku-4-5"),
+        (512, "claude-sonnet-4-6"), (1152, "claude-sonnet-4-6")]
     prompt = create.await_args.kwargs["messages"][0]["content"]
     assert "Spoken claim" in prompt and "on-screen claim" in prompt and "X" * 381 not in prompt
+    assert "on-screen claim" in create.await_args_list[2].kwargs["messages"][0]["content"]
     fc.multi_provider_search.assert_awaited_once()
     fc.log_scan.assert_awaited_once()
+
+
+def test_primary_rating_and_verified_quote_win_over_incidental_details():
+    source = dict(POOL[0], description="The probe landed in 1999 on schedule.")
+    data = {"overall_verdict": "False", "main": {
+        "claim": "It landed", "verdict": "True",
+        "sources": [{"id": "S1", "quote": "probe landed in 1999"}]},
+        "details": [{"claim": "Early arrival", "verdict": "False", "sources": []}]}
+    report = prepare_report(data, [source])
+    assert report["overall_verdict"] == "True"
+    assert [c["is_primary"] for c in report["claims"]] == [True, False]
+    assert report["claims"][0]["sources"] == [source["url"]]
+    assert report["claims"][0]["excerpts"] == {source["url"]: "probe landed in 1999"}
+
+
+@pytest.mark.parametrize("ref", [
+    {"id": "S1", "quote": "arrived in late winter"},
+    {"id": "S9", "quote": "arrived in early spring"},
+    {"id": "S1", "quote": "arrived in early spr"},
+    {"id": "S1", "quote": "arrived"}, "S1", "https://fake.example",
+])
+def test_quote_must_come_from_the_cited_excerpt(ref):
+    source = dict(POOL[0], description="The probe arrived in early spring.")
+    report = prepare_report({"main": {"claim": "It arrived", "verdict": "True",
+                                      "sources": [ref]}}, [source])
+    assert report["sources"] == [] and report["claims"][0]["excerpts"] == {}
+    assert "No matching citation for the main claim" in report["summary"]
+
+
+def test_opinion_does_not_inherit_vote_from_side_remark():
+    report = prepare_report({"main": None, "confidence_score": 92,
+                             "details": [{"claim": "A", "verdict": "False"}]}, POOL)
+    assert report["claims"] == [] and report["overall_verdict"] == UNKNOWN
+    assert report["confidence_score"] == 0
+
+
+def test_retrieval_excludes_unrelated_results_and_ranks_relevant_passage():
+    from services.retrieval import select_sources
+    results = [
+        {"title": "Sign into Facebook", "url": "https://example.org/a", "body": "Welcome home"},
+        {"title": "The Moon", "url": "https://example.org/b",
+         "body": "A general introduction. " * 24 + "Apollo 11 reached the moon in July 1969."},
+        {"title": "Apollo 11", "url": "javascript:test", "body": "Apollo 11 reached the moon."}]
+    sources = select_sources(results * 2, ["Apollo 11"], "July 1969 landing")
+    assert len(sources) == 1 and sources[0]["id"] == "S1"
+    assert "Apollo 11" in sources[0]["description"]
+
+
+def test_public_caption_is_context_only_and_query_covers_conclusion(tmp_path):
+    from services.reasoning import search_input
+    from services.video import read_post_context
+    (tmp_path / "post.json").write_text(json.dumps({
+        "title": "Headline", "description": "Public claim https://example.org/x"}))
+    post = read_post_context(tmp_path)
+    query = search_input("Intro " * 400 + "Conclusion", "Headline on screen", post)
+    assert "Public claim" in query and "Conclusion" in query and "on screen" in query
+    assert len(query) <= 800 and "example.org" not in query
+
+
+def test_decode_single_report_without_retry_or_guessing_missing_content():
+    from services.reasoning import decode_object
+    obj = {"main": None, "summary": "Opinion"}
+    assert decode_object("Here is the report:\n```json\n" + json.dumps(obj) + "\n```") == obj
+    for bad in ('{"main":', '[]', '{} {}', '{"main": "unfinished'):
+        with pytest.raises(ValueError):
+            decode_object(bad)

@@ -53,7 +53,7 @@ export function reportToText(result: FactCheckResult, videoUrl: string): string 
     ...claims.map((c, i) => {
       const refs = resolveClaimSources(c.sources, sources).filter(r => r.index !== null);
       const links = refs.map(r => `[${r.index}]`).join(" ") || "(no citation)";
-      return `${i + 1}. [${parseVerdict(c.verdict).label}] ${c.claim} ${links}`;
+      return `${i + 1}. ${c.is_primary ? "Main claim · " : ""}[${parseVerdict(c.verdict).label}] ${c.claim} ${links}`;
     }),
     ...(sources.length ? ["", "Cited sources:", ...sources.map((s, i) => `[${i + 1}] ${s.url}`)] : []),
     "",

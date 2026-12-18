@@ -23,10 +23,10 @@ it("copies only claim citations and preserves case-sensitive paths", () => {
   const sources = ["A", "a", "unused"].map(path => ({ title: path, description: "", url: "https://example.org/" + path }));
   const text = reportToText({
     overall_verdict: "Unverified", confidence_score: 78, transcript: "", video_url: "", summary: "",
-    claims: [{ claim: "Claim", verdict: "True", explanation: "", sources: [sources[1].url, "https://other.example"] }],
+    claims: [{ is_primary: true, claim: "Claim", verdict: "True", explanation: "", sources: [sources[1].url, "https://other.example"] }],
     sources,
   }, "example");
-  expect(text).toContain("Claim [1]");
+  expect(text).toContain("Main claim · [True] Claim [1]");
   expect(text).toContain("[1] https://example.org/a");
   expect(text).not.toMatch(/\/A|unused|other\.example|confidence/);
 });

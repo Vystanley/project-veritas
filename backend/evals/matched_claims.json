@@ -1,0 +1,331 @@
+{
+  "scope": "Written claims using live retrieval without curated references",
+  "baseline": "403e19f",
+  "models": {
+    "moderation": "claude-haiku-4-5",
+    "queries": "claude-haiku-4-5",
+    "vision": "claude-sonnet-4-6",
+    "verdict": "claude-sonnet-4-6"
+  },
+  "usage_columns": [
+    "stage",
+    "input_tokens",
+    "output_tokens"
+  ],
+  "items": [
+    {
+      "id": "control-flat-earth",
+      "status": "scored",
+      "expected_verdict": "false",
+      "previous_verdict": "false",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 4,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["queries", 96, 47],
+        ["verdict", 1015, 240]
+      ],
+      "usage": [
+        ["queries", 79, 62],
+        ["verdict", 351, 96]
+      ]
+    },
+    {
+      "id": "control-moon-landing",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "true",
+      "predicted_verdict": "true",
+      "previous_citation_count": 2,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/Apollo_11",
+        "https://en.wikipedia.org/wiki/Apollo_program"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/Apollo_11",
+        "https://en.wikipedia.org/wiki/Apollo_program"
+      ],
+      "previous_usage": [
+        ["queries", 107, 47],
+        ["verdict", 826, 214]
+      ],
+      "usage": [
+        ["queries", 90, 41],
+        ["verdict", 994, 202]
+      ]
+    },
+    {
+      "id": "control-water-boils",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "true",
+      "predicted_verdict": "mostly true",
+      "previous_citation_count": 2,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/Boiling_point"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/Boiling_point"
+      ],
+      "previous_usage": [
+        ["queries", 112, 47],
+        ["verdict", 736, 209]
+      ],
+      "usage": [
+        ["queries", 95, 40],
+        ["verdict", 751, 241]
+      ]
+    },
+    {
+      "id": "health-fact-01",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "true",
+      "predicted_verdict": "true",
+      "previous_citation_count": 0,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/MMR_vaccine"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/MMR_vaccine"
+      ],
+      "previous_usage": [
+        ["queries", 108, 58],
+        ["verdict", 800, 216]
+      ],
+      "usage": [
+        ["queries", 91, 41],
+        ["verdict", 649, 167]
+      ]
+    },
+    {
+      "id": "health-misinfo-01",
+      "status": "scored",
+      "expected_verdict": "false",
+      "previous_verdict": "false",
+      "predicted_verdict": "false",
+      "previous_citation_count": 2,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["queries", 122, 67],
+        ["verdict", 966, 603]
+      ],
+      "usage": [
+        ["queries", 105, 63],
+        ["verdict", 377, 386]
+      ]
+    },
+    {
+      "id": "history-fact-01",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "true",
+      "predicted_verdict": "true",
+      "previous_citation_count": 4,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/Berlin_Wall"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/Berlin_Wall"
+      ],
+      "previous_usage": [
+        ["queries", 101, 42],
+        ["verdict", 732, 187]
+      ],
+      "usage": [
+        ["queries", 84, 33],
+        ["verdict", 672, 196]
+      ]
+    },
+    {
+      "id": "history-myth-01",
+      "status": "scored",
+      "expected_verdict": "false",
+      "previous_verdict": "false",
+      "predicted_verdict": "false",
+      "previous_citation_count": 2,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/Apollo_17"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/Apollo_17"
+      ],
+      "previous_usage": [
+        ["queries", 118, 66],
+        ["verdict", 859, 454]
+      ],
+      "usage": [
+        ["queries", 101, 48],
+        ["verdict", 700, 330]
+      ]
+    },
+    {
+      "id": "opinion-not-factual-01",
+      "status": "scored",
+      "expected_verdict": "unverified",
+      "previous_verdict": "unverified",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 0,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["queries", 101, 42],
+        ["verdict", 677, 208]
+      ],
+      "usage": [
+        ["queries", 84, 30],
+        ["verdict", 356, 69]
+      ]
+    },
+    {
+      "id": "partial-true-01",
+      "status": "scored",
+      "expected_verdict": "partially true",
+      "previous_verdict": "mostly true",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 2,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/2024_Michigan_Democratic_presidential_primary"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/2024_Michigan_Democratic_presidential_primary"
+      ],
+      "previous_usage": [
+        ["queries", 124, 74],
+        ["verdict", 926, 561]
+      ],
+      "usage": [
+        ["queries", 107, 48],
+        ["verdict", 741, 279]
+      ]
+    },
+    {
+      "id": "partial-true-02",
+      "status": "scored",
+      "expected_verdict": "partially true",
+      "previous_verdict": "mostly false",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 6,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["queries", 110, 52],
+        ["verdict", 740, 533]
+      ],
+      "usage": [
+        ["queries", 93, 36],
+        ["verdict", 565, 157]
+      ]
+    },
+    {
+      "id": "politics-recent-01",
+      "status": "scored",
+      "expected_verdict": "false",
+      "previous_verdict": "false",
+      "predicted_verdict": "false",
+      "previous_citation_count": 1,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/November_2026_technology_outages"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/November_2026_technology_outages"
+      ],
+      "previous_usage": [
+        ["queries", 115, 67],
+        ["verdict", 806, 295]
+      ],
+      "usage": [
+        ["queries", 98, 43],
+        ["verdict", 684, 251]
+      ]
+    },
+    {
+      "id": "politics-recent-02",
+      "status": "scored",
+      "expected_verdict": "false",
+      "previous_verdict": "false",
+      "predicted_verdict": "false",
+      "previous_citation_count": 0,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["queries", 117, 57],
+        ["verdict", 731, 451]
+      ],
+      "usage": [
+        ["queries", 100, 74],
+        ["verdict", 372, 207]
+      ]
+    },
+    {
+      "id": "recycled-footage-01",
+      "status": "scored",
+      "expected_verdict": "mostly false",
+      "previous_verdict": "mostly false",
+      "predicted_verdict": "unverified",
+      "previous_citation_count": 5,
+      "sources_cited": [],
+      "main_sources": [],
+      "previous_usage": [
+        ["queries", 114, 53],
+        ["verdict", 836, 436]
+      ],
+      "usage": [
+        ["queries", 97, 50],
+        ["verdict", 369, 170]
+      ]
+    },
+    {
+      "id": "scientific-consensus-01",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "true",
+      "predicted_verdict": "true",
+      "previous_citation_count": 0,
+      "sources_cited": [
+        "https://science.nasa.gov/climate-change/causes/",
+        "https://en.wikipedia.org/wiki/Climate_change",
+        "https://en.wikipedia.org/wiki/Scientific_consensus_on_climate_change"
+      ],
+      "main_sources": [
+        "https://science.nasa.gov/climate-change/causes/",
+        "https://en.wikipedia.org/wiki/Scientific_consensus_on_climate_change",
+        "https://en.wikipedia.org/wiki/Climate_change"
+      ],
+      "previous_usage": [
+        ["queries", 99, 51],
+        ["verdict", 930, 232]
+      ],
+      "usage": [
+        ["queries", 82, 33],
+        ["verdict", 719, 241]
+      ]
+    },
+    {
+      "id": "statistical-claim-01",
+      "status": "scored",
+      "expected_verdict": "true",
+      "previous_verdict": "true",
+      "predicted_verdict": "mostly true",
+      "previous_citation_count": 0,
+      "sources_cited": [
+        "https://en.wikipedia.org/wiki/Demographics_of_China",
+        "https://en.wikipedia.org/wiki/Demographics_of_India"
+      ],
+      "main_sources": [
+        "https://en.wikipedia.org/wiki/Demographics_of_India",
+        "https://en.wikipedia.org/wiki/Demographics_of_China"
+      ],
+      "previous_usage": [
+        ["queries", 106, 57],
+        ["verdict", 991, 219]
+      ],
+      "usage": [
+        ["queries", 89, 35],
+        ["verdict", 672, 347]
+      ]
+    }
+  ]
+}

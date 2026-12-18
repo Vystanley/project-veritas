@@ -78,6 +78,8 @@ class FactCheckRequest(BaseModel):
 
 
 class ClaimResult(BaseModel):
+    is_primary: bool = False
+    excerpts: dict[str, str] = Field(default_factory=dict)
     claim: str
     verdict: str
     explanation: str

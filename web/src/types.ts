@@ -1,6 +1,8 @@
 // Mirrors the Pydantic models in backend/models.py.
 
 export interface ClaimItem {
+  is_primary?: boolean;
+  excerpts?: Record<string, string>;
   claim: string;
   verdict: string;
   explanation: string;

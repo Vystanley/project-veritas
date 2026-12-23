@@ -6,6 +6,8 @@ import unicodedata
 from urllib.parse import urlsplit
 
 
+UNCITED_CONFIDENCE_CAP = 40
+
 _LABELS = {
     "True": ("true", "accurate", "correct"),
     "Mostly True": ("mostly true",),
@@ -139,5 +141,9 @@ def prepare_report(parsed, pool):
     score = parsed.get("confidence_score")
     if type(score) not in (int, float) or not 0 <= score <= 100 or verdict == UNKNOWN:
         score = 0
+    if structured and claims and not claims[0]["sources"]:
+        # Nothing checkable backs the main verdict, so it can't look certain.
+        # This is also what a video that talks the model into "True" gets.
+        score = min(score, UNCITED_CONFIDENCE_CAP)
     return {"overall_verdict": verdict, "confidence_score": math.floor(score + 0.5),
             "summary": summary, "claims": claims, "sources": sources}

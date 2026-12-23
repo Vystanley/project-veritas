@@ -61,6 +61,7 @@ For GDPR purposes, we act as the **data controller** for personal data we collec
 |---|---|
 | Account data (email, name, hashed password) | Until you delete your account |
 | Fact-check results linked to your account | Until you delete them, or until you delete your account |
+| Email address of a deleted account | 30 days, only to stop the account being re-created straight away |
 | Anonymous fact-check jobs (web demo) | Auto-deleted after 1 hour (TTL index in database) |
 | Server logs | Up to 30 days |
 | Error diagnostics | Up to 90 days |

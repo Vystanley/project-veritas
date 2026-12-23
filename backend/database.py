@@ -20,6 +20,9 @@ async def ensure_indexes() -> None:
         (db.payment_transactions, "session_id", {"unique": True, "name": "payment_session"}),
         (db.users, "email", {"name": "users_email"}),
         (db.users, "id", {"unique": True, "name": "users_id"}),
+        # Mongo deletes these documents when their "expires_at" passes.
+        (db.deleted_accounts, "expires_at", {"expireAfterSeconds": 0, "name": "deleted_accounts_ttl"}),
+        (db.scan_budget, "expires_at", {"expireAfterSeconds": 0, "name": "scan_budget_ttl"}),
     ]
     for collection, key, options in specs:
         try:

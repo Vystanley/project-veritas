@@ -20,6 +20,10 @@ services:
         value: "1"
       - key: DEMO_DAILY_TOTAL     # public demo scans per day, all visitors
         value: "60"
+      - key: ACCOUNT_DAILY_TOTAL  # signed-in scans per day, all accounts
+        value: "60"
+      - key: MAX_CONCURRENT_SCANS # more than 2 runs out of memory on 512 MB
+        value: "2"
       - key: CORS_ALLOW_ORIGIN_REGEX   # lets Vercel preview deploys call the API
         value: https://project-veritas-[a-z0-9-]+-vystanleys-projects\.vercel\.app
       - key: MONGO_URL

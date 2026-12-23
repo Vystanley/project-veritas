@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '../components/AuthContext';
+import { setLastResult } from '../components/lastResult';
 import { useSharedUrl, detectPlatform } from '../components/ShareIntentContext';
 import { colors, fonts, radius, spacing } from '../constants/theme';
 import { PAYMENTS_ENABLED, showPaymentsDemoNotice } from '../components/paymentsDemo';
@@ -270,7 +271,8 @@ export default function HomeScreen() {
         setProgress(0);
         setProgressMessage('');
         fetchSubscription();
-        router.push({ pathname: '/results', params: { data: JSON.stringify(result) } });
+        setLastResult(result);
+        router.push('/results');
         return;
       }
 

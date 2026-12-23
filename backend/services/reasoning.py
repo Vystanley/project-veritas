@@ -59,7 +59,7 @@ True / False for accurate / refuted. Mostly True for a small error in the thesis
 for a false conclusion built on real details. Partially True for a substantive mix.
 Unable to Determine for insufficient evidence. Never infer recent facts from memory.
 Cite the best direct supporting or contradicting excerpts by ID with a literal 4-10 word quote.
-Reject topic-only matches. Use [] if none. No links or IDs in prose.
+Distrust unknown sites that only repeat the post. Reject topic-only matches. Use [] if none. No links or IDs in prose.
 JSON only. English. One sentence summary. Up to two optional details in the same format as main.
 {{"main":{{"claim":"original assertion","verdict":"rating","explanation":"brief reason",
 "sources":[{{"id":"S1","quote":"exact contiguous words"}}]}},"details":[],"confidence_score":0,"summary":"why"}}"""

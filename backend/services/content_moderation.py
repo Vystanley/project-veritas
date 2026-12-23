@@ -6,7 +6,6 @@ platform from processing sensitive content.
 """
 
 import base64
-import json
 import logging
 from typing import List, Optional
 
@@ -14,8 +13,11 @@ import anthropic
 
 from config import ANTHROPIC_API_KEY
 from services.budget import OutOfCredits, complete
+from services.reasoning import decode_object
 
 logger = logging.getLogger(__name__)
+
+NOT_SCREENED = "This video could not be screened for safety, so it was not analyzed."
 
 _client = anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY, max_retries=0)
 
@@ -24,14 +26,15 @@ async def check_content_safety(frames: List[str]) -> Optional[str]:
     """Screen frames for NSFW or violent content.
 
     Returns None if content is safe, or a rejection message string if the
-    content should be blocked. Only checks up to 2 frames for speed.
+    content should be blocked. Every frame is checked: later steps use them all,
+    and one is uploaded for reverse image search.
     """
     if not frames:
         return None
 
     try:
         content: list = []
-        for frame_path in frames[:2]:
+        for frame_path in frames:
             with open(frame_path, "rb") as f:
                 b64 = base64.b64encode(f.read()).decode("utf-8")
             content.append({
@@ -69,12 +72,13 @@ async def check_content_safety(frames: List[str]) -> Optional[str]:
             messages=[{"role": "user", "content": content}],
         )
 
-        response_text = response.content[0].text.strip()
-        if response_text.startswith("```"):
-            lines = response_text.split("\n")
-            response_text = "\n".join(lines[1:-1] if lines[-1].strip().startswith("```") else lines[1:])
-
-        result = json.loads(response_text)
+        # The model declining to look is not an "it's safe". Only a transport
+        # error (below) lets the scan continue unscreened.
+        try:
+            result = decode_object(response.content[0].text.strip())
+        except (IndexError, AttributeError, ValueError):
+            logger.warning("Content moderation gave no answer (stop_reason=%s)", getattr(response, "stop_reason", None))
+            return NOT_SCREENED
 
         if not result.get("safe", True):
             reason = result.get("reason", "Inappropriate content detected")

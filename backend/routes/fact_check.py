@@ -1,18 +1,20 @@
 """Fact-check job submission and status polling."""
 
+import asyncio
 import hashlib
+import hmac
 import logging
-import os
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from auth import get_current_user
-from config import MAX_VIDEO_SECONDS_AUTHED, MAX_VIDEO_SECONDS_DEMO
+from config import JWT_SECRET, MAX_VIDEO_SECONDS_AUTHED, MAX_VIDEO_SECONDS_DEMO
 from jobs import cleanup_old_jobs, count_active_jobs, create_job, get_job
 from models import FactCheckRequest
 from rate_limit import client_ip, limiter
+from services import scan_gate
 from services.budget import check_credits
 from services.fact_check import process_fact_check_background
 from services.subscription import check_scan_limit
@@ -23,10 +25,6 @@ router = APIRouter(prefix="/fact-check")
 
 
 DEMO_USER_PREFIX = "demo-"
-
-# Cost backstop for the public demo: total scans per day across all visitors,
-# in case the per-IP limit is bypassed (e.g. by spoofing or many IPs).
-DEMO_DAILY_TOTAL = os.environ.get("DEMO_DAILY_TOTAL", "60")
 
 # At most 3 scans a day from one IP address, counted across the public demo
 # and signed-in scans together: one bucket, so new accounts don't add more.
@@ -100,15 +98,59 @@ async def _enforce_duration_limit(
 def _demo_user_id(request: Request) -> str:
     """Derive a stable synthetic user id from the caller's IP.
 
-    Lets us scope demo jobs per-visitor (so one visitor can poll their own
-    jobs) without storing any real PII.
+    Lets us scope demo jobs per-visitor without storing the IP. Keyed, because
+    a plain hash of an IPv4 address can be reversed by trying all of them.
     """
-    ip = client_ip(request)
-    h = hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
-    return f"{DEMO_USER_PREFIX}{h}"
+    digest = hmac.new(JWT_SECRET.encode(), b"demo-ip:" + client_ip(request).encode(), hashlib.sha256)
+    return f"{DEMO_USER_PREFIX}{digest.hexdigest()[:16]}"
 
 
-@router.post("")
+async def _run_scan(job, slot: str) -> None:
+    """Run the pipeline within its time limit and always give the slot back."""
+    try:
+        await asyncio.wait_for(process_fact_check_background(job), scan_gate.SCAN_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        logger.warning("Scan %s stopped at the time limit", job.job_id)
+        job.status = "failed"
+        job.error = "The analysis took too long. Please try a shorter video."
+        await job.save()
+    finally:
+        scan_gate.release(slot)
+
+
+async def _start_scan(video_url: str, user_id: str, pool: str, background_tasks: BackgroundTasks) -> JSONResponse:
+    """Everything between "request accepted" and "job running", for both routes."""
+    demo = pool == "demo"
+    slot = scan_gate.reserve(owner="" if demo else user_id)
+    try:
+        check_credits()
+        if not demo:
+            await check_scan_limit(user_id)
+            # Also covers a scan started by another process or before a restart.
+            if await count_active_jobs(user_id):
+                raise HTTPException(status_code=429, detail="A scan is already running. Wait for it to finish.")
+        await _enforce_duration_limit(
+            video_url,
+            MAX_VIDEO_SECONDS_DEMO if demo else MAX_VIDEO_SECONDS_AUTHED,
+            require_known_duration=demo,
+        )
+        # Last, so links that can't be read don't use up everyone's daily total.
+        await scan_gate.spend_daily_budget(pool)
+        await cleanup_old_jobs()
+        job = await create_job(str(uuid.uuid4()), video_url, user_id)
+    except BaseException:
+        scan_gate.release(slot)
+        raise
+
+    background_tasks.add_task(_run_scan, job, slot)
+    return JSONResponse(status_code=202, content={
+        "job_id": job.job_id,
+        "status": "pending",
+        "message": "Analysis started",
+    })
+
+
+@router.post("", dependencies=[Depends(scan_gate.require_capacity)])
 # Accounts are free to make, so the per-account quota alone doesn't bound cost.
 @scans_per_ip
 async def fact_check(
@@ -119,25 +161,7 @@ async def fact_check(
 ):
     """Submit a fact-check job. Returns a job_id immediately; process runs in background."""
     logger.info(f"Fact-check requested for URL: {data.video_url}")
-    await check_scan_limit(user["id"])
-    # A scan is only logged when it finishes, so without this a burst of
-    # parallel requests would all pass the quota check above.
-    if await count_active_jobs(user["id"]):
-        raise HTTPException(status_code=429, detail="A scan is already running. Wait for it to finish.")
-    check_credits()
-    await _enforce_duration_limit(data.video_url, MAX_VIDEO_SECONDS_AUTHED)
-
-    await cleanup_old_jobs()
-    job_id = str(uuid.uuid4())
-    job = await create_job(job_id, data.video_url, user["id"])
-
-    background_tasks.add_task(process_fact_check_background, job)
-
-    return JSONResponse(status_code=202, content={
-        "job_id": job_id,
-        "status": "pending",
-        "message": "Analysis started",
-    })
+    return await _start_scan(data.video_url, user["id"], "accounts", background_tasks)
 
 
 @router.get("/{job_id}/status")
@@ -158,15 +182,7 @@ async def fact_check_status(job_id: str, user=Depends(get_current_user)):
 # the product without creating an account.
 # ----------------------------------------------------------------------------
 
-@router.post("/demo")
-# slowapi checks the innermost decorator first and stops at the first limit
-# that is exceeded. The per-visitor limit must come first, otherwise requests
-# it rejects would still use up the shared daily total.
-@limiter.limit(
-    f"{DEMO_DAILY_TOTAL}/day",
-    key_func=lambda request: "demo-total",
-    error_message="The free demo has hit its daily limit for everyone. Please try again tomorrow.",
-)
+@router.post("/demo", dependencies=[Depends(scan_gate.require_capacity)])
 @scans_per_ip
 async def fact_check_demo(
     data: FactCheckRequest,
@@ -175,20 +191,7 @@ async def fact_check_demo(
 ):
     """Anonymous fact-check. Shares the 3-per-IP-per-day limit with signed-in scans."""
     logger.info(f"Demo fact-check requested for URL: {data.video_url}")
-    check_credits()
-    await _enforce_duration_limit(
-        data.video_url, MAX_VIDEO_SECONDS_DEMO, require_known_duration=True,
-    )
-    await cleanup_old_jobs()
-    job_id = str(uuid.uuid4())
-    demo_uid = _demo_user_id(request)
-    job = await create_job(job_id, data.video_url, demo_uid)
-    background_tasks.add_task(process_fact_check_background, job)
-    return JSONResponse(status_code=202, content={
-        "job_id": job_id,
-        "status": "pending",
-        "message": "Analysis started",
-    })
+    return await _start_scan(data.video_url, _demo_user_id(request), "demo", background_tasks)
 
 
 @router.get("/demo/{job_id}/status")

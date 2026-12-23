@@ -202,7 +202,7 @@ The scan pipeline went through several rounds of optimization to bring scan time
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1   # Windows
-pip install -r requirements.txt --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/
+pip install -r requirements.txt
 ```
 
 Create `backend/.env`:
@@ -223,6 +223,8 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 # Optional, public demo limits
 TRUSTED_PROXY_HOPS=1    # reverse proxies in front of the app (Render = 1)
 DEMO_DAILY_TOTAL=60     # demo scans per day across all visitors
+ACCOUNT_DAILY_TOTAL=60  # signed-in scans per day across all accounts
+MAX_CONCURRENT_SCANS=2  # scans running at the same time
 ```
 
 Run:

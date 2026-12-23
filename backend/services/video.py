@@ -87,7 +87,9 @@ async def download_video(video_url: str, temp_dir: str) -> Optional[str]:
     # check the result; the second strategy merges separate streams.
     strategies = [
         ["-f", "b[vcodec^=h264]/b[vcodec^=avc]/b[ext=mp4]/b", "--merge-output-format", "mp4"],
-        ["-f", "bv*[vcodec^=avc]+ba/bv*+ba/b", "--merge-output-format", "mp4"],
+        # YouTube usually ends up here. 480p keeps a few minutes of video under
+        # the size limit; without it yt-dlp picks 1080p and gives up.
+        ["-f", "bv*+ba/b", "-S", "vcodec:h264,res:480", "--merge-output-format", "mp4"],
     ]
 
     for i, extra_args in enumerate(strategies):

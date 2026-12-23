@@ -62,3 +62,26 @@ it("respects rate limits without repeating the submission or polling", async () 
   await expect(runDemoCheck("video", { intervalMs: 1 })).rejects.toThrow("Daily limit");
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it("waits out a server that goes quiet for a minute, but not forever", async () => {
+  vi.useFakeTimers();
+  let down = 0;
+  const reply = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === "POST") { down = Date.now() + 60_000; return reply({ job_id: "a" }); }
+    if (Date.now() < down) throw new TypeError("Failed to fetch");
+    return reply({ job_id: "a", status: "completed", progress: 100 });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const done = expect(runDemoCheck("video")).resolves.toMatchObject({ status: "completed" });
+  await vi.advanceTimersByTimeAsync(70_000);
+  await done;
+
+  fetch.mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") return reply({ job_id: "b" });
+    throw new TypeError("Failed to fetch");
+  });
+  const gaveUp = expect(runDemoCheck("video")).rejects.toThrow("Couldn't reach");
+  await vi.advanceTimersByTimeAsync(120_000);
+  await gaveUp;
+});

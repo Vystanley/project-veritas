@@ -39,6 +39,12 @@ MAX_SUBTITLE_CHARS = 300_000
 MAX_TRANSCRIBE_SECONDS = 300
 
 
+# yt-dlp and ffmpeg run at a lower priority than the server itself, so on
+# Render's small CPU a scan can't keep it from answering visitors and health
+# checks. Render restarts a server that stays silent for a minute.
+_LOW_PRIORITY = [shutil.which("nice"), "-n", "10"] if os.name == "posix" and shutil.which("nice") else []
+
+
 async def _run_subprocess(cmd: list, timeout: int = 120):
     """Run a subprocess off the event loop (works on Windows under uvicorn --reload).
 
@@ -50,7 +56,7 @@ async def _run_subprocess(cmd: list, timeout: int = 120):
         # yt-dlp would leave that ffmpeg downloading with nothing to stop it.
         posix = os.name == "posix"
         with subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=posix,
+            [*_LOW_PRIORITY, *cmd], stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=posix,
         ) as proc:
             try:
                 stdout, stderr = proc.communicate(timeout=timeout)
@@ -330,7 +336,8 @@ async def extract_frames(video_path: str, temp_dir: str, num_frames: int = 5) ->
         for idx, ts in enumerate(timestamps):
             out = os.path.join(frames_dir, f"frame_{idx:03d}.jpg")
             cmd = [
-                FFMPEG_PATH, "-ss", f"{ts:.3f}", "-i", video_path,
+                # One thread: each extra one keeps its own full-size frames in memory.
+                FFMPEG_PATH, "-threads", "1", "-ss", f"{ts:.3f}", "-i", video_path,
                 "-frames:v", "1", "-vf", "scale=512:-1",
                 "-q:v", "4", out, "-y",
             ]
@@ -341,7 +348,7 @@ async def extract_frames(video_path: str, temp_dir: str, num_frames: int = 5) ->
     else:
         # Fallback: first N seconds
         cmd = [
-            FFMPEG_PATH, "-i", video_path,
+            FFMPEG_PATH, "-threads", "1", "-i", video_path,
             "-vf", "fps=1,scale=768:-1",
             "-frames:v", str(num_frames),
             "-q:v", "4",

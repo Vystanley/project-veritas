@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -15,7 +16,9 @@ import yt_dlp
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+import jobs
 import server
+from jobs import FactCheckJob
 from rate_limit import _bucket, limiter
 from routes import auth as auth_routes
 from routes import fact_check as fc_routes
@@ -144,6 +147,43 @@ def test_transcription_does_not_freeze_the_server(monkeypatch, tmp_path):
 
     assert asyncio.run(run()) < 0.3
     assert len(heard) == 4 and max(heard) < 60 and sum(heard) == pytest.approx(170, abs=1)
+
+
+def _job(status, silent_for):
+    stamp = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=silent_for)  # as Mongo returns it
+    return FactCheckJob.from_doc({"_id": "j", "user_id": "demo-x", "status": status, "progress": 10,
+                                  "created_at": stamp, "updated_at": stamp})
+
+
+@pytest.mark.parametrize("status,silent_for,shown", [
+    ("processing", 20, "processing"),
+    ("processing", 600, "failed"),
+    ("pending", 600, "failed"),
+    ("completed", 600, "completed"),
+])
+def test_scan_cut_off_by_a_restart_is_reported(client, monkeypatch, status, silent_for, shown):
+    monkeypatch.setattr(fc_routes, "get_job", AsyncMock(return_value=_job(status, silent_for)))
+    assert client.get("/api/fact-check/demo/j/status").json()["status"] == shown
+
+
+def test_running_scan_reports_in(monkeypatch):
+    collection = SimpleNamespace(update_one=AsyncMock())
+    monkeypatch.setattr(jobs, "_jobs", collection)
+    monkeypatch.setattr(jobs, "HEARTBEAT_SECONDS", 0.01)
+
+    async def slow_scan(job):
+        await asyncio.sleep(0.2)
+
+    monkeypatch.setattr(fc_routes, "process_fact_check_background", slow_scan)
+
+    async def run():
+        await fc_routes._run_scan(_job("processing", 0), scan_gate.reserve())
+        beats = collection.update_one.await_count
+        await asyncio.sleep(0.05)
+        return beats, collection.update_one.await_count
+
+    during, after = asyncio.run(run())
+    assert during >= 3 and after == during
 
 
 # --- Limits ----------------------------------------------------------------

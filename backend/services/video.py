@@ -12,7 +12,6 @@ from typing import List, Optional
 
 import speech_recognition as sr
 from fastapi import HTTPException
-from pydub import AudioSegment, effects
 
 from config import FFMPEG_PATH, FFPROBE_PATH, YT_DLP_PATH
 
@@ -35,6 +34,9 @@ YT_DLP_SAFE_ARGS = (
 
 # Longest subtitle text we parse; ten minutes of speech is well under this.
 MAX_SUBTITLE_CHARS = 300_000
+
+# Five minutes, the longest video the public demo accepts.
+MAX_TRANSCRIBE_SECONDS = 300
 
 
 async def _run_subprocess(cmd: list, timeout: int = 120):
@@ -353,91 +355,58 @@ async def extract_frames(video_path: str, temp_dir: str, num_frames: int = 5) ->
     )
 
 
-async def extract_audio(video_path: str, temp_dir: str) -> str:
-    """Extract audio from video using ffmpeg — straight to 16kHz mono WAV for STT."""
-    audio_path = os.path.join(temp_dir, "audio.wav")
-    cmd = [FFMPEG_PATH, "-i", video_path, "-vn", "-ar", "16000", "-ac", "1", "-f", "wav", audio_path, "-y"]
-    await _run_subprocess(cmd, timeout=30)
-    if not os.path.exists(audio_path) or os.path.getsize(audio_path) < 1000:
+async def extract_audio(video_path: str, temp_dir: str) -> List[str]:
+    """Extract the speech track as 16 kHz mono WAV chunks, ready for STT.
+
+    Everything heavy happens in this one ffmpeg call. Doing it in Python froze
+    the server for minutes on Render's small CPU, long enough to be restarted.
+    """
+    chunks_dir = os.path.join(temp_dir, "audio")
+    os.makedirs(chunks_dir, exist_ok=True)
+    cmd = [
+        FFMPEG_PATH, "-i", video_path, "-vn",
+        "-t", str(MAX_TRANSCRIBE_SECONDS),
+        "-ar", "16000", "-ac", "1",
+        # Lift speech out of background music.
+        "-af", "acompressor=threshold=-20dB:ratio=4:attack=5:release=50:makeup=3",
+        # Google's free STT accepts at most about 60 s per request.
+        "-f", "segment", "-segment_time", "55",
+        os.path.join(chunks_dir, "chunk_%02d.wav"), "-y",
+    ]
+    await _run_subprocess(cmd, timeout=60)
+    chunks = sorted(os.path.join(chunks_dir, f) for f in os.listdir(chunks_dir))
+    if not chunks or os.path.getsize(chunks[0]) < 1000:
         raise HTTPException(status_code=400, detail="Could not extract audio from video")
-    return audio_path
+    return chunks
 
 
-async def transcribe_audio(audio_path: str, temp_dir: str) -> str:
-    """Transcribe audio using Google Speech Recognition (free, no API key required)."""
+def _recognize(chunk_path: str) -> str:
+    """Send one chunk to Google STT. Blocking, so call it in a thread."""
+    recognizer = sr.Recognizer()
+    recognizer.operation_timeout = 30  # the default waits forever
+    name = os.path.basename(chunk_path)
     try:
-        # If already WAV (from extract_audio), use directly; otherwise convert.
-        if audio_path.endswith(".wav"):
-            wav_path = audio_path
-        else:
-            wav_path = os.path.join(temp_dir, "audio_sr.wav")
-            cmd = [FFMPEG_PATH, "-i", audio_path, "-ar", "16000", "-ac", "1", "-f", "wav", wav_path, "-y"]
-            await _run_subprocess(cmd, timeout=30)
-            if not os.path.exists(wav_path) or os.path.getsize(wav_path) < 1000:
-                raise Exception("WAV conversion failed")
+        with sr.AudioFile(chunk_path) as source:
+            text = recognizer.recognize_google(recognizer.record(source))
+        logger.info(f"{name} transcribed: {len(text)} chars")
+        return text
+    except sr.UnknownValueError:
+        logger.warning(f"{name}: could not understand audio")
+    except (sr.RequestError, OSError) as e:
+        logger.warning(f"{name}: Google STT request error: {e}")
+    return ""
 
-        audio = AudioSegment.from_wav(wav_path)
-        duration_ms = len(audio)
-        logger.info(f"Audio duration: {duration_ms/1000:.1f}s")
 
-        # Cap at 5 minutes, the longest video the public demo accepts.
-        # Google free STT handles ~55s chunks sequentially; 300s = 6 chunks.
-        MAX_TRANSCRIBE_MS = 300_000
-        if duration_ms > MAX_TRANSCRIBE_MS:
-            logger.info(f"Trimming audio from {duration_ms/1000:.0f}s to {MAX_TRANSCRIBE_MS/1000:.0f}s for transcription")
-            audio = audio[:MAX_TRANSCRIBE_MS]
-            duration_ms = MAX_TRANSCRIBE_MS
+async def transcribe_audio(chunks: List[str]) -> str:
+    """Transcribe audio using Google Speech Recognition (free, no API key required)."""
+    limit = asyncio.Semaphore(3)
 
-        # --- Preprocessing to help Google STT with noisy / music-heavy audio ---
-        # TikTok/Reels audio often buries speech under background music. We
-        # normalize peak loudness, apply dynamic range compression (pulls up
-        # quieter speech), then re-normalize. This measurably improves
-        # transcription on mixed-audio clips without needing a paid STT.
-        try:
-            audio = effects.normalize(audio)
-            audio = effects.compress_dynamic_range(audio, threshold=-20.0, ratio=4.0)
-            audio = effects.normalize(audio)
-            # Re-export the processed audio so the recognizer reads the cleaned version.
-            audio.export(wav_path, format="wav")
-            logger.info("Audio preprocessed: normalized + compressed")
-        except Exception as e:
-            logger.warning(f"Audio preprocessing failed (continuing with raw audio): {e}")
+    async def recognize(chunk_path: str) -> str:
+        async with limit:
+            return await asyncio.to_thread(_recognize, chunk_path)
 
-        recognizer = sr.Recognizer()
-        recognizer.operation_timeout = 30  # the default waits forever
-        recognizer.energy_threshold = 200  # slightly more sensitive than default
-
-        chunk_duration_ms = 55000  # ~55 seconds per chunk (Google's limit is ~60s)
-
-        if duration_ms <= 60000:
-            chunks = [audio]
-        else:
-            chunks = [audio[i:i + chunk_duration_ms] for i in range(0, duration_ms, chunk_duration_ms)]
-
-        full_transcript = []
-        for i, chunk in enumerate(chunks):
-            chunk_path = os.path.join(temp_dir, f"chunk_{i}.wav")
-            chunk.export(chunk_path, format="wav")
-
-            with sr.AudioFile(chunk_path) as source:
-                audio_data = recognizer.record(source)
-
-            try:
-                text = recognizer.recognize_google(audio_data)
-                if text:
-                    full_transcript.append(text)
-                    logger.info(f"Chunk {i+1}/{len(chunks)} transcribed: {len(text)} chars")
-            except sr.UnknownValueError:
-                logger.warning(f"Chunk {i+1}: Could not understand audio")
-            except sr.RequestError as e:
-                logger.warning(f"Chunk {i+1}: Google STT request error: {e}")
-
-        transcript = " ".join(full_transcript)
-        if transcript and len(transcript) > 10:
-            logger.info(f"Full transcript: {len(transcript)} chars")
-            return transcript
-
-        raise Exception("No speech detected in audio")
-    except Exception as e:
-        logger.error(f"Transcription error: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to transcribe audio: {str(e)}")
+    transcript = " ".join(filter(None, await asyncio.gather(*map(recognize, chunks))))
+    if len(transcript) <= 10:
+        raise HTTPException(status_code=500, detail="No speech detected in audio")
+    logger.info(f"Full transcript: {len(transcript)} chars")
+    return transcript

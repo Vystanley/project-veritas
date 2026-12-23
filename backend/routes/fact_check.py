@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from auth import get_current_user
 from config import JWT_SECRET, MAX_VIDEO_SECONDS_AUTHED, MAX_VIDEO_SECONDS_DEMO
-from jobs import cleanup_old_jobs, count_active_jobs, create_job, get_job
+from jobs import cleanup_old_jobs, count_active_jobs, create_job, get_job, keep_alive
 from models import FactCheckRequest
 from rate_limit import client_ip, limiter
 from services import scan_gate
@@ -41,6 +41,14 @@ scans_per_ip = limiter.shared_limit(
 
 def _status_payload(job) -> dict:
     """Public view of a job for the polling endpoints."""
+    if job.is_orphaned:
+        return {
+            "job_id": job.job_id,
+            "status": "failed",
+            "progress": job.progress,
+            "progress_message": job.progress_message,
+            "error": "The server restarted during this check. Please run it again.",
+        }
     payload = {
         "job_id": job.job_id,
         "status": job.status,
@@ -107,6 +115,7 @@ def _demo_user_id(request: Request) -> str:
 
 async def _run_scan(job, slot: str) -> None:
     """Run the pipeline within its time limit and always give the slot back."""
+    heartbeat = asyncio.create_task(keep_alive(job.job_id))
     try:
         await asyncio.wait_for(process_fact_check_background(job), scan_gate.SCAN_TIMEOUT_SECONDS)
     except asyncio.TimeoutError:
@@ -115,6 +124,7 @@ async def _run_scan(job, slot: str) -> None:
         job.error = "The analysis took too long. Please try a shorter video."
         await job.save()
     finally:
+        heartbeat.cancel()
         scan_gate.release(slot)
 
 

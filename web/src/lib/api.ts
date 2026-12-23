@@ -101,8 +101,8 @@ interface PollOptions {
   onUpdate?: (status: JobStatus) => void;
   intervalMs?: number;
   timeoutMs?: number;
-  /** Consecutive network failures tolerated before giving up. */
-  maxFailures?: number;
+  /** How long the server may stay unreachable before giving up. */
+  outageMs?: number;
 }
 
 /** Submit a video and poll until the job finishes, fails, or times out. */
@@ -128,18 +128,19 @@ export async function runDemoCheck(videoUrl: string, options: PollOptions = {}):
 
 async function pollCheck(
   videoUrl: string,
-  { signal, onUpdate, intervalMs = 2000, maxFailures = 6 }: PollOptions = {},
+  { signal, onUpdate, intervalMs = 2000, outageMs = 90_000 }: PollOptions = {},
 ): Promise<JobStatus> {
   const { job_id } = await submitDemoCheck(videoUrl, signal);
   if (typeof job_id !== "string" || !job_id.trim()) throw new ApiError("No scan ID returned by Veritas.");
-  let failures = 0;
+  // The free server can go quiet for a minute (busy or restarting) and come back.
+  let failingSince: number | null = null;
 
   while (true) {
-    await sleep(intervalMs, signal);
+    await sleep(failingSince === null ? intervalMs : intervalMs * 2, signal);
     try {
       const status = await getDemoStatus(job_id, signal);
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      failures = 0;
+      failingSince = null;
       onUpdate?.(status);
       if (status.status === "completed" || status.status === "failed") return status;
     } catch (err) {
@@ -149,8 +150,8 @@ async function pollCheck(
         throw new ApiError("This check expired on the server. Please run it again.", err.status);
       }
       if (err instanceof ApiError && err.status && err.status >= 400 && err.status < 500) throw err;
-      failures += 1;
-      if (failures >= maxFailures) throw err;
+      failingSince ??= Date.now();
+      if (Date.now() - failingSince >= outageMs) throw err;
     }
   }
 }

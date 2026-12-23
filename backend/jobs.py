@@ -15,6 +15,7 @@ Usage:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone, timedelta
 from typing import Any, Optional
@@ -28,6 +29,11 @@ _jobs = db["fact_check_jobs"]
 # How long a completed/failed job stays in the DB so the client can poll for its result.
 JOB_TTL_HOURS = 1
 
+# A running scan reports in this often. One that has been silent for much
+# longer was cut off by a server restart and will never finish.
+HEARTBEAT_SECONDS = 15
+ORPHANED_AFTER = timedelta(seconds=90)
+
 
 class FactCheckJob:
     """Represents a fact-check job. Attributes mirror the old in-memory class so existing
@@ -38,7 +44,7 @@ class FactCheckJob:
     __slots__ = (
         "job_id", "video_url", "user_id",
         "status", "progress", "progress_message",
-        "result", "error", "created_at",
+        "result", "error", "created_at", "updated_at",
     )
 
     def __init__(self, job_id: str, video_url: str, user_id: str):
@@ -50,7 +56,13 @@ class FactCheckJob:
         self.progress_message = "Queued for processing..."
         self.result: Optional[dict] = None
         self.error: Optional[str] = None
-        self.created_at = datetime.now(timezone.utc)
+        self.created_at = self.updated_at = datetime.now(timezone.utc)
+
+    @property
+    def is_orphaned(self) -> bool:
+        """Still marked as running, but whatever was running it is gone."""
+        running = self.status in ("pending", "processing")
+        return running and datetime.now(timezone.utc) - self.updated_at > ORPHANED_AFTER
 
     def to_doc(self) -> dict[str, Any]:
         """Serialize this job to a Mongo document."""
@@ -81,6 +93,9 @@ class FactCheckJob:
         job.error = doc.get("error")
         created = doc.get("created_at")
         job.created_at = created if isinstance(created, datetime) else datetime.now(timezone.utc)
+        updated = doc.get("updated_at") or job.created_at
+        # Mongo returns UTC times without a timezone.
+        job.updated_at = updated if updated.tzinfo else updated.replace(tzinfo=timezone.utc)
         return job
 
     async def save(self, create: bool = False) -> None:
@@ -100,6 +115,16 @@ class FactCheckJob:
             # mid-scan. The user will still get a result via the in-memory object reference the
             # background task is holding.
             logger.warning(f"Job persist failed for {self.job_id}: {e}")
+
+
+async def keep_alive(job_id: str) -> None:
+    """Report in regularly until cancelled, so the job isn't taken for orphaned."""
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        try:
+            await _jobs.update_one({"_id": job_id}, {"$set": {"updated_at": datetime.now(timezone.utc)}})
+        except Exception as e:
+            logger.warning(f"Heartbeat failed for {job_id}: {e}")
 
 
 async def create_job(job_id: str, video_url: str, user_id: str) -> FactCheckJob:
@@ -124,12 +149,12 @@ async def get_job(job_id: str) -> Optional[FactCheckJob]:
 async def count_active_jobs(user_id: str) -> int:
     """Jobs of this user that are queued or still running.
 
-    Only recent ones count: a job cut off by a restart stays "processing"
-    forever and must not block its user until the TTL removes it.
+    Only ones that still report in count: a job cut off by a restart must not
+    block its user until the TTL removes it.
     """
-    since = datetime.now(timezone.utc) - timedelta(minutes=15)
+    since = datetime.now(timezone.utc) - ORPHANED_AFTER
     return await _jobs.count_documents(
-        {"user_id": user_id, "status": {"$in": ["pending", "processing"]}, "created_at": {"$gte": since}},
+        {"user_id": user_id, "status": {"$in": ["pending", "processing"]}, "updated_at": {"$gte": since}},
     )
 
 

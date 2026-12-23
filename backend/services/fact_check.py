@@ -246,8 +246,7 @@ async def process_fact_check_background(job: FactCheckJob):
             async def run_transcription():
                 audio = None
                 try:
-                    audio_path = await extract_audio(video_path, temp_dir)
-                    audio = await transcribe_audio(audio_path, temp_dir)
+                    audio = await transcribe_audio(await extract_audio(video_path, temp_dir))
                 except Exception as e:
                     logger.warning(f"Audio extraction/transcription failed: {e}")
                 return combine_speech(transcript, audio)

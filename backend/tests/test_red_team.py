@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -108,6 +109,41 @@ def test_hostile_subtitles_do_not_block(monkeypatch, tmp_path):
     started = time.monotonic()
     asyncio.run(video.download_subtitles(VIDEO["video_url"], str(tmp_path)))
     assert time.monotonic() - started < 2
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_transcription_does_not_freeze_the_server(monkeypatch, tmp_path):
+    """Render restarts a server that stops answering health checks."""
+    source = tmp_path / "source.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=170", str(source)], check=True)
+    monkeypatch.setattr(video, "FFMPEG_PATH", shutil.which("ffmpeg"))
+    heard = []
+
+    def slow_google(self, audio):
+        time.sleep(0.5)
+        heard.append(len(audio.frame_data) / 32_000)
+        return "twelve letters"
+
+    monkeypatch.setattr(video.sr.Recognizer, "recognize_google", slow_google)
+
+    async def run():
+        longest, running = 0.0, True
+
+        async def heartbeat():
+            nonlocal longest
+            while running:
+                started = time.monotonic()
+                await asyncio.sleep(0.01)
+                longest = max(longest, time.monotonic() - started)
+
+        beat = asyncio.create_task(heartbeat())
+        await video.transcribe_audio(await video.extract_audio(str(source), str(tmp_path)))
+        running = False
+        await beat
+        return longest
+
+    assert asyncio.run(run()) < 0.3
+    assert len(heard) == 4 and max(heard) < 60 and sum(heard) == pytest.approx(170, abs=1)
 
 
 # --- Limits ----------------------------------------------------------------

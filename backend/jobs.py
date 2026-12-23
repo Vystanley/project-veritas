@@ -83,13 +83,17 @@ class FactCheckJob:
         job.created_at = created if isinstance(created, datetime) else datetime.now(timezone.utc)
         return job
 
-    async def save(self) -> None:
-        """Persist (upsert) the current state to Mongo."""
+    async def save(self, create: bool = False) -> None:
+        """Persist the current state to Mongo.
+
+        Only ``create_job`` may insert. If the user deletes their account while
+        a scan runs, later saves must not bring the deleted job back.
+        """
         try:
             await _jobs.update_one(
                 {"_id": self.job_id},
                 {"$set": self.to_doc()},
-                upsert=True,
+                upsert=create,
             )
         except Exception as e:
             # We deliberately log-and-continue: a persistence failure shouldn't kill the pipeline
@@ -101,7 +105,7 @@ class FactCheckJob:
 async def create_job(job_id: str, video_url: str, user_id: str) -> FactCheckJob:
     """Create a new job and persist its initial state."""
     job = FactCheckJob(job_id, video_url, user_id)
-    await job.save()
+    await job.save(create=True)
     return job
 
 

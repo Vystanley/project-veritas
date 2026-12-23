@@ -77,6 +77,13 @@ async def check_scan_limit(user_id: str):
 
 
 async def log_scan(user_id: str, video_url: str, check_id: str):
+    """Record a finished scan for the account's quota.
+
+    Demo visitors have no quota, and an account deleted mid-scan must stay
+    deleted, so nothing is kept for either.
+    """
+    if not await db.users.find_one({"id": user_id}, {"_id": 1}):
+        return
     await db.scan_logs.insert_one({
         "user_id": user_id,
         "video_url": video_url,

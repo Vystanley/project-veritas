@@ -4,7 +4,8 @@ import {
   Alert, Share, Platform, ActivityIndicator, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { getLastResult } from '../components/lastResult';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../constants/theme';
 
@@ -102,55 +103,20 @@ function getDeepfakeIcon(risk: string): string {
   return 'help-circle';
 }
 
-const URL_REGEX = /https?:\/\/[^\s,)>\]]+/gi;
-
 function openUrl(url: string) {
   Linking.openURL(url).catch(() => {
     Alert.alert('Error', 'Could not open this link');
   });
 }
 
-function TextWithLinks({ text, style }: { text: string; style?: any }) {
-  const parts = text.split(URL_REGEX);
-  const matches = text.match(URL_REGEX) || [];
-
-  if (matches.length === 0) {
-    return <Text style={style}>{text}</Text>;
-  }
-
-  const elements: React.ReactNode[] = [];
-  parts.forEach((part, i) => {
-    if (part) elements.push(<Text key={`t${i}`} style={style}>{part}</Text>);
-    if (i < matches.length) {
-      elements.push(
-        <Text
-          key={`l${i}`}
-          style={[style, { color: colors.accent, textDecorationLine: 'underline' }]}
-          onPress={() => openUrl(matches[i])}
-          data-testid={`link-${i}`}
-        >
-          {matches[i]}
-        </Text>
-      );
-    }
-  });
-  return <Text>{elements}</Text>;
-}
-
 export default function ResultsScreen() {
   const router = useRouter();
-  const { data: dataStr } = useLocalSearchParams<{ data: string }>();
   const [sharing, setSharing] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
   const [showVisual, setShowVisual] = useState(false);
   const [showReverseImage, setShowReverseImage] = useState(false);
 
-  let result: FactCheckData | null = null;
-  try {
-    result = dataStr ? JSON.parse(dataStr) : null;
-  } catch {
-    result = null;
-  }
+  const [result] = useState(() => getLastResult() as FactCheckData | null);
 
   if (!result) {
     return (
@@ -246,7 +212,7 @@ export default function ResultsScreen() {
           </View>}
 
           {/* Summary */}
-          <TextWithLinks text={result.summary} style={styles.summary} />
+          <Text style={styles.summary}>{result.summary}</Text>
         </View>
 
         {/* Deepfake Analysis Card */}
@@ -304,7 +270,7 @@ export default function ResultsScreen() {
                     <Text style={[styles.claimVerdict, { color: claimColor }]}>{claim.verdict}</Text>
                   </View>
                   <Text style={styles.claimText}>{claim.claim}</Text>
-                  <TextWithLinks text={claim.explanation} style={styles.claimExplanation} />
+                  <Text style={styles.claimExplanation}>{claim.explanation}</Text>
                   {claim.sources && claim.sources.length > 0 && (
                     <View style={styles.claimSources}>
                       {claim.sources.map((src, si) => {

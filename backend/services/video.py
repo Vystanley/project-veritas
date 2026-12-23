@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import shutil
+import signal
 import subprocess
 from typing import List, Optional
 
@@ -18,10 +19,22 @@ from config import FFMPEG_PATH, FFPROBE_PATH, YT_DLP_PATH
 logger = logging.getLogger(__name__)
 
 # Every yt-dlp call gets these. The URL comes from the user: "--" stops it from
-# being read as an option (a "URL" like "--exec=..." would otherwise be one),
-# and turning off the generic extractor stops yt-dlp from fetching arbitrary
-# pages, so only the site-specific extractors for allowed hosts can run.
-YT_DLP_SAFE_ARGS = ("--use-extractors", "default,-generic", "--ignore-config")
+# being read as an option (a "URL" like "--exec=..." would otherwise be one).
+#
+# The extractor list must name the allowed sites, not just exclude "generic":
+# a tweet's link or facebook.com/flx/warn hands its target to any extractor
+# that matches, and some (e.g. Mediasite) match every host, which would let a
+# caller send this server to an address of their choice. The two redirect
+# helpers are off because they contact the target themselves.
+YT_DLP_SAFE_ARGS = (
+    "--use-extractors",
+    r"youtube.*,.*tiktok.*,instagram.*,facebook.*,twitter.*,linkedin.*,"
+    r"-facebookredirecturl,-twitter:shortener",
+    "--ignore-config",
+)
+
+# Longest subtitle text we parse; ten minutes of speech is well under this.
+MAX_SUBTITLE_CHARS = 300_000
 
 
 async def _run_subprocess(cmd: list, timeout: int = 120):
@@ -31,14 +44,26 @@ async def _run_subprocess(cmd: list, timeout: int = 120):
     on timeout so callers can handle it.
     """
     def _run():
-        return subprocess.run(
-            cmd,
-            capture_output=True,
-            timeout=timeout,
-            check=False,
-        )
-    result = await asyncio.to_thread(_run)
-    return result.returncode, result.stdout, result.stderr
+        # Own process group: yt-dlp starts ffmpeg as a child, and killing only
+        # yt-dlp would leave that ffmpeg downloading with nothing to stop it.
+        posix = os.name == "posix"
+        with subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=posix,
+        ) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=timeout)
+            except BaseException:
+                if posix:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                else:
+                    proc.kill()
+                proc.communicate()
+                raise
+            return proc.returncode, stdout, stderr
+    return await asyncio.to_thread(_run)
 
 
 def ensure_ffmpeg():
@@ -85,6 +110,7 @@ async def download_video(video_url: str, temp_dir: str) -> Optional[str]:
         cmd += [
             "--no-playlist",
             "--max-filesize", "25m",
+            "--match-filters", "!is_live",
             "--socket-timeout", "30",
             *extra_args,
             "-o", video_path,
@@ -195,7 +221,7 @@ async def download_subtitles(video_url: str, temp_dir: str) -> Optional[str]:
     for f in sub_files:
         vtt_path = os.path.join(temp_dir, f)
         with open(vtt_path, "r", encoding="utf-8", errors="replace") as fh:
-            content = fh.read()
+            content = fh.read(MAX_SUBTITLE_CHARS)
         lines = []
         for line in content.split("\n"):
             line = line.strip()
@@ -203,7 +229,7 @@ async def download_subtitles(video_url: str, temp_dir: str) -> Optional[str]:
                 continue
             if "-->" in line:
                 continue
-            clean = re.sub(r"<[^>]+>", "", line)
+            clean = re.sub(r"<[^<>]*>", "", line)
             clean = clean.replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
             if clean.strip():
                 lines.append(clean.strip())
@@ -253,6 +279,9 @@ async def get_remote_video_duration(video_url: str) -> Optional[float]:
     except Exception as e:
         logger.warning(f"Duration probe JSON parse failed: {e}")
         return None
+
+    if info.get("is_live"):
+        raise HTTPException(status_code=400, detail="This is a live stream. Veritas can only check finished videos.")
 
     duration = info.get("duration")
     if isinstance(duration, (int, float)) and duration > 0:
@@ -373,6 +402,7 @@ async def transcribe_audio(audio_path: str, temp_dir: str) -> str:
             logger.warning(f"Audio preprocessing failed (continuing with raw audio): {e}")
 
         recognizer = sr.Recognizer()
+        recognizer.operation_timeout = 30  # the default waits forever
         recognizer.energy_threshold = 200  # slightly more sensitive than default
 
         chunk_duration_ms = 55000  # ~55 seconds per chunk (Google's limit is ~60s)

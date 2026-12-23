@@ -15,6 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from starlette.middleware.cors import CORSMiddleware
 
+from body_limit import BodyLimitMiddleware
 from database import client  # noqa: F401 — imported so the client connects at startup
 from rate_limit import limiter, rate_limit_exceeded_handler
 from routes import (
@@ -32,6 +33,9 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
+# httpx logs every request URL at INFO, and some providers take their API key
+# as a query parameter, which would put the keys in the logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 # The interactive docs list every route for anyone; keep them off in production.
@@ -102,6 +106,9 @@ api_router.include_router(health_routes.router)
 app.include_router(api_router)
 
 # ---- Middleware ----
+
+# Added before CORS so that its 413 still gets CORS headers.
+app.add_middleware(BodyLimitMiddleware)
 
 # CORS: read allowed origins from env. Falls back to "*" locally for dev.
 # Note: when allow_origins=["*"], allow_credentials MUST be False per the CORS spec.

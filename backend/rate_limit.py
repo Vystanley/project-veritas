@@ -20,6 +20,7 @@ safety net against runaway clients on routes without their own limit.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 
 from fastapi import Request
@@ -35,25 +36,45 @@ def _trusted_hops() -> int:
         return 1
 
 
+def _bucket(address: str) -> str:
+    """One key per customer: a whole /64 for IPv6, the address itself for IPv4.
+
+    An ordinary IPv6 connection owns at least a /64, so keying on the full
+    address would give one person 2^64 separate limits.
+    """
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address[:64]
+    if ip.version == 4:
+        return str(ip)
+    if ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.ip_network((int(ip), 64), strict=False))
+
+
 def client_ip(request: Request) -> str:
     """Best-effort visitor IP behind Cloudflare or ``TRUSTED_PROXY_HOPS`` proxies."""
     header = os.environ.get("CLIENT_IP_HEADER", "cf-connecting-ip").strip()
     if header:
         value = request.headers.get(header, "").strip()
         if value:
-            return value
+            return _bucket(value)
     hops = _trusted_hops()
     forwarded = request.headers.get("x-forwarded-for", "")
     chain = [part.strip() for part in forwarded.split(",") if part.strip()]
     if hops and chain:
         # Fewer entries than hops means the header is short; take the oldest.
-        return chain[-hops] if len(chain) >= hops else chain[0]
-    return request.client.host if request.client else "unknown"
+        return _bucket(chain[-hops] if len(chain) >= hops else chain[0])
+    return _bucket(request.client.host) if request.client else "unknown"
 
 
 limiter = Limiter(
     key_func=client_ip,
     default_limits=["5000/day", "600/hour"],
+    # The default ("url") gives every /{job_id}/ its own bucket, so random ids
+    # would never be limited and each would leave counters in memory.
+    key_style="endpoint",
 )
 
 

@@ -17,8 +17,7 @@ WORKDIR /app
 # Install Python dependencies first (benefits Docker layer caching on code-only changes).
 COPY backend/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r /app/requirements.txt \
-       --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/
+    && pip install --no-cache-dir -r /app/requirements.txt
 
 # Copy the application code.
 COPY backend /app

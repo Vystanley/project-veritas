@@ -8,6 +8,10 @@ import uuid
 from datetime import datetime, timezone, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from limits import parse as parse_limit
+from limits.storage import MemoryStorage
+from limits.strategies import FixedWindowRateLimiter
+from starlette.concurrency import run_in_threadpool
 
 from auth import create_token, get_current_user, hash_password, verify_password
 from config import (
@@ -28,6 +32,11 @@ from services.referral import ensure_referral_code
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth")
+
+# Wrong passwords per account, whatever addresses they come from. The per-IP
+# limit alone lets many addresses guess at one account together.
+_login_failures = FixedWindowRateLimiter(MemoryStorage())
+_FAILURES_PER_ACCOUNT = parse_limit("20/15minutes")
 
 VALID_EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
@@ -73,12 +82,14 @@ async def register(request: Request, data: UserRegister):
             )
     if await db.users.find_one({"email": data.email}):
         raise HTTPException(status_code=400, detail="Email already registered")
+    # bcrypt is slow on purpose; on the event loop it would stall every request.
+    password_hash = await run_in_threadpool(hash_password, data.password)
     user_id = str(uuid.uuid4())
     await db.users.insert_one({
         "id": user_id,
         "name": data.name,
         "email": data.email,
-        "password_hash": hash_password(data.password),
+        "password_hash": password_hash,
         "email_verified": False,
         "consent_accepted": True,
         "consent_accepted_at": datetime.now(timezone.utc).isoformat(),
@@ -124,7 +135,11 @@ async def resend_verification_code(request: Request, user=Depends(get_current_us
 @limiter.limit("10/minute")
 async def login(request: Request, data: UserLogin):
     user = await db.users.find_one({"email": data.email}, {"_id": 0})
-    if not user or not verify_password(data.password, user["password_hash"]):
+    account = data.email.lower()
+    if not _login_failures.test(_FAILURES_PER_ACCOUNT, account):
+        raise HTTPException(status_code=429, detail="Too many wrong passwords. Try again in 15 minutes.")
+    if not user or not await run_in_threadpool(verify_password, data.password, user["password_hash"]):
+        _login_failures.hit(_FAILURES_PER_ACCOUNT, account)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     verified = user.get("email_verified", False)
 

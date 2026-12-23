@@ -1,11 +1,12 @@
 """Account deletion (GDPR) route."""
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
 
 from auth import get_current_user
+from config import ACCOUNT_REUSE_COOLDOWN_DAYS
 from database import db
 
 logger = logging.getLogger(__name__)
@@ -17,13 +18,15 @@ async def delete_account(user=Depends(get_current_user)):
     uid = user["id"]
     email = user.get("email", "")
     if email:
+        # Kept only for the re-registration cooldown; a TTL index removes it.
+        now = datetime.now(timezone.utc)
         await db.deleted_accounts.update_one(
             {"email": email},
             {"$set": {
                 "email": email,
-                "deleted_at": datetime.now(timezone.utc).isoformat(),
-                "user_id": uid,
-            }},
+                "deleted_at": now.isoformat(),
+                "expires_at": now + timedelta(days=ACCOUNT_REUSE_COOLDOWN_DAYS),
+            }, "$unset": {"user_id": ""}},
             upsert=True,
         )
     for col in ["users", "subscriptions", "scan_logs", "payment_transactions", "referrals", "push_tokens"]:

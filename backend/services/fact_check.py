@@ -154,6 +154,26 @@ async def fact_check_transcript(
         raise HTTPException(status_code=502, detail="The analysis service is unavailable.") from exc
 
 
+def combine_speech(captions: str | None, audio: str | None) -> str | None:
+    """Use the captions, unless they say something else than the audio does.
+
+    Uploaders write their own captions. Trusting them alone would let someone
+    voice a false claim, caption the video with a true one and get "True".
+    """
+    if not captions or not audio:
+        return captions or audio
+
+    def words(text):
+        return re.findall(r"\w{4,}", text.lower())
+
+    heard, written = words(audio), set(words(captions))
+    if len(heard) < 12 or sum(w in written for w in heard) >= len(heard) / 2:
+        return captions
+    logger.info("Captions differ from the audio; using both")
+    return (f"Heard in the audio (automatic transcription): {audio}\n"
+            f"Uploader's captions, which do not match the audio: {captions}")
+
+
 async def process_fact_check_background(job: FactCheckJob):
     """Run the entire fact-check pipeline in the background with progress updates."""
     temp_dir = tempfile.mkdtemp()
@@ -224,16 +244,13 @@ async def process_fact_check_background(job: FactCheckJob):
                     return None, None
 
             async def run_transcription():
-                # Skip audio transcription if we already have subtitles
-                if transcript and len(transcript.strip()) >= 10:
-                    logger.info("Skipping audio transcription — already have subtitles")
-                    return transcript
+                audio = None
                 try:
                     audio_path = await extract_audio(video_path, temp_dir)
-                    return await transcribe_audio(audio_path, temp_dir)
+                    audio = await transcribe_audio(audio_path, temp_dir)
                 except Exception as e:
                     logger.warning(f"Audio extraction/transcription failed: {e}")
-                    return None
+                return combine_speech(transcript, audio)
 
             async def run_reverse_image():
                 if not frames:
